@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import type { TriageResult } from '@/lib/triage/schema'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
+import { supabaseBrowser } from '@/lib/supabase/client'
 
 type Msg = { role: string; content: string }
 
@@ -43,6 +44,22 @@ export function TriageChat({
   const [loading, setLoading] = useState(false)
   const [paywall, setPaywall] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+
+  async function uploadPhoto(): Promise<string | undefined> {
+    if (!file) return undefined
+    const sb = supabaseBrowser()
+    const {
+      data: { user },
+    } = await sb.auth.getUser()
+    if (!user) return undefined
+    const safeName = file.name.replace(/[^\w.]/g, '_')
+    const path = `${user.id}/${petId}/${crypto.randomUUID()}-${safeName}`
+    const { error: upErr } = await sb.storage.from('pet-photos').upload(path, file)
+    if (upErr) throw upErr
+    const { data: signed } = await sb.storage.from('pet-photos').createSignedUrl(path, 600)
+    return signed?.signedUrl
+  }
 
   async function ask() {
     const message = input.trim()
@@ -51,18 +68,35 @@ export function TriageChat({
     setError(null)
     setPaywall(false)
     setResult(null)
+
+    let imageUrl: string | undefined
+    try {
+      imageUrl = await uploadPhoto()
+    } catch {
+      setLoading(false)
+      setError('Photo upload failed. Try a different image or ask without one.')
+      return
+    }
+
     setHistory((h) => [...h, { role: 'user', content: message }])
     setInput('')
 
     const res = await fetch('/api/triage', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ petId, message }),
+      body: JSON.stringify({ petId, message, imageUrl }),
     })
     setLoading(false)
+    setFile(null)
 
     if (res.status === 402) {
       setPaywall(true)
+      return
+    }
+    if (res.status === 422) {
+      setError(
+        'That message or photo looks like it violates our guidelines. Please keep it about your pet’s health.',
+      )
       return
     }
     if (!res.ok) {
@@ -141,6 +175,25 @@ export function TriageChat({
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
+        <div className="flex items-center gap-3 text-sm">
+          <label className="cursor-pointer rounded-md border px-3 py-2 hover:bg-muted">
+            {file ? 'Change photo' : '📷 Add a photo'}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          {file && (
+            <span className="flex items-center gap-2 text-muted-foreground">
+              {file.name.slice(0, 28)}
+              <button onClick={() => setFile(null)} className="underline">
+                remove
+              </button>
+            </span>
+          )}
+        </div>
         <button
           className="w-full rounded-md bg-black px-3 py-2 font-medium text-white disabled:opacity-50"
           onClick={ask}
