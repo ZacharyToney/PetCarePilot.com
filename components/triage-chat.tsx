@@ -1,0 +1,156 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import type { TriageResult } from '@/lib/triage/schema'
+import { MedicalDisclaimer } from '@/components/medical-disclaimer'
+
+type Msg = { role: string; content: string }
+
+const SEVERITY: Record<TriageResult['severity'], { label: string; cls: string }> = {
+  emergency: { label: 'Emergency — go to a vet now', cls: 'bg-red-100 text-red-800 border-red-300' },
+  vet_soon: { label: 'See a vet soon (24–48h)', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  monitor: { label: 'Monitor at home', cls: 'bg-blue-100 text-blue-800 border-blue-300' },
+  info: { label: 'General guidance', cls: 'bg-gray-100 text-gray-700 border-gray-300' },
+}
+
+function List({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null
+  return (
+    <div>
+      <h4 className="text-sm font-medium">{title}</h4>
+      <ul className="ml-4 list-disc text-sm text-muted-foreground">
+        {items.map((it, i) => (
+          <li key={i}>{it}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function TriageChat({
+  petId,
+  petName,
+  initialMessages,
+}: {
+  petId: string
+  petName: string
+  initialMessages: Msg[]
+}) {
+  const [history, setHistory] = useState<Msg[]>(initialMessages)
+  const [input, setInput] = useState('')
+  const [result, setResult] = useState<TriageResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [paywall, setPaywall] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function ask() {
+    const message = input.trim()
+    if (!message) return
+    setLoading(true)
+    setError(null)
+    setPaywall(false)
+    setResult(null)
+    setHistory((h) => [...h, { role: 'user', content: message }])
+    setInput('')
+
+    const res = await fetch('/api/triage', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ petId, message }),
+    })
+    setLoading(false)
+
+    if (res.status === 402) {
+      setPaywall(true)
+      return
+    }
+    if (!res.ok) {
+      setError('Something went wrong. Please try again.')
+      return
+    }
+    const data = (await res.json()) as TriageResult
+    setResult(data)
+    setHistory((h) => [...h, { role: 'assistant', content: data.headline }])
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <Link href={`/pets/${petId}`} className="text-sm text-muted-foreground hover:underline">
+          ← {petName}
+        </Link>
+        <h1 className="text-2xl font-semibold">Ask about {petName}</h1>
+      </div>
+
+      {history.length > 0 && (
+        <div className="space-y-2">
+          {history.map((m, i) => (
+            <div
+              key={i}
+              className={`rounded-lg border p-3 text-sm ${
+                m.role === 'user' ? 'bg-muted/40' : 'bg-background'
+              }`}
+            >
+              <span className="mr-2 text-xs uppercase text-muted-foreground">
+                {m.role === 'user' ? 'You' : 'PetCarePilot'}
+              </span>
+              {m.content}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {result && (
+        <div className={`space-y-3 rounded-lg border p-4 ${SEVERITY[result.severity].cls}`}>
+          <span className="inline-block rounded-full border px-3 py-1 text-xs font-semibold">
+            {SEVERITY[result.severity].label}
+          </span>
+          <h3 className="text-lg font-semibold">{result.headline}</h3>
+          <p className="text-sm">{result.reasoning}</p>
+          <div className="space-y-3 rounded-md bg-background/60 p-3">
+            <List title="Home care" items={result.homeCare} />
+            <List title="Watch for" items={result.watchFor} />
+            <List title="Questions to ask your vet" items={result.vetQuestions} />
+          </div>
+        </div>
+      )}
+
+      {paywall && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+          <p className="font-medium">You’ve used your free check.</p>
+          <p className="text-muted-foreground">
+            Upgrade to keep asking about {petName} — unlimited triage, full history, and reminders.
+          </p>
+          <Link
+            href="/billing"
+            className="mt-2 inline-block rounded-md bg-black px-3 py-2 text-white"
+          >
+            See plans
+          </Link>
+        </div>
+      )}
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="space-y-2">
+        <textarea
+          className="w-full rounded-md border p-3 text-sm"
+          rows={3}
+          placeholder={`What's going on with ${petName}? e.g. "limping on her back leg since this morning"`}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+        />
+        <button
+          className="w-full rounded-md bg-black px-3 py-2 font-medium text-white disabled:opacity-50"
+          onClick={ask}
+          disabled={loading || !input.trim()}
+        >
+          {loading ? 'Thinking…' : 'Ask'}
+        </button>
+      </div>
+
+      <MedicalDisclaimer />
+    </div>
+  )
+}

@@ -2,7 +2,8 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 
 // Refreshes the Supabase auth session on every request so Server Components see a valid user.
-export async function middleware(request: NextRequest) {
+// (Next.js 16 "proxy" convention, formerly middleware.)
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -22,12 +23,11 @@ export async function middleware(request: NextRequest) {
     },
   )
 
+  // Await so refreshed auth cookies are written onto the response before returning.
   await supabase.auth.getUser()
   return response
 }
 
 export const config = {
-  matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-  ],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
 }
