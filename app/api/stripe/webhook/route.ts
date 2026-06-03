@@ -1,0 +1,50 @@
+import { NextResponse } from 'next/server'
+import type Stripe from 'stripe'
+import { stripe } from '@/lib/billing/stripe'
+import { supabaseAdmin } from '@/lib/supabase/admin'
+import type { Database } from '@/lib/database.types'
+
+type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
+
+function mapStatus(s: Stripe.Subscription.Status): Database['public']['Enums']['sub_status'] {
+  if (s === 'active') return 'active'
+  if (s === 'trialing') return 'trialing'
+  if (s === 'past_due') return 'past_due'
+  return 'canceled'
+}
+
+export async function POST(req: Request) {
+  const sig = req.headers.get('stripe-signature')
+  const body = await req.text()
+
+  let event: Stripe.Event
+  try {
+    event = stripe.webhooks.constructEvent(body, sig!, process.env.STRIPE_WEBHOOK_SECRET!)
+  } catch {
+    return NextResponse.json({ error: 'bad_signature' }, { status: 400 })
+  }
+
+  const admin = supabaseAdmin()
+  const setByCustomer = (customerId: string, fields: ProfileUpdate) =>
+    admin.from('profiles').update(fields).eq('stripe_customer_id', customerId)
+
+  switch (event.type) {
+    case 'checkout.session.completed': {
+      const s = event.data.object as Stripe.Checkout.Session
+      if (s.customer) await setByCustomer(String(s.customer), { subscription_status: 'active', plan: 'pro' })
+      break
+    }
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted': {
+      const sub = event.data.object as Stripe.Subscription
+      const status = mapStatus(sub.status)
+      await setByCustomer(String(sub.customer), {
+        subscription_status: status,
+        ...(status === 'canceled' ? { plan: 'free' as const } : {}),
+      })
+      break
+    }
+  }
+
+  return NextResponse.json({ received: true })
+}
