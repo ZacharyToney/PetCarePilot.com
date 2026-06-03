@@ -128,3 +128,42 @@
     @apply font-sans;
   }
 }
+
+/* --- Marketing / landing helpers --- */
+.font-display {
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+}
+
+@keyframes pcp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pcp-rise {
+  animation: pcp-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes pcp-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.pcp-float {
+  animation: pcp-float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcp-rise,
+  .pcp-float {
+    animation: none;
+  }
+}

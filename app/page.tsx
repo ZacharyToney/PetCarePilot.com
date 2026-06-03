@@ -1,65 +1,312 @@
-import Image from "next/image";
+import Link from "next/link";
 
-export default function Home() {
+const TEAL = "#1F6F5C";
+const INK = "#15302B";
+const AMBER = "#D9853B";
+
+function Logo() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <Link href="/" className="flex items-center gap-2">
+      <span
+        className="flex h-8 w-8 items-center justify-center rounded-full text-sm"
+        style={{ background: TEAL, color: "#FFFDF8" }}
+        aria-hidden
+      >
+        ⌖
+      </span>
+      <span className="font-display text-lg font-semibold" style={{ color: INK }}>
+        PetCarePilot
+      </span>
+    </Link>
+  );
+}
+
+export default function LandingPage() {
+  return (
+    <div
+      className="relative min-h-dvh overflow-hidden"
+      style={{ background: "#FAF6EE", color: INK }}
+    >
+      {/* atmospheric blobs */}
+      <div
+        className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full opacity-50 blur-3xl"
+        style={{ background: "radial-gradient(circle, #BFE3D3 0%, transparent 70%)" }}
+      />
+      <div
+        className="pointer-events-none absolute -right-40 top-40 h-[30rem] w-[30rem] rounded-full opacity-40 blur-3xl"
+        style={{ background: "radial-gradient(circle, #F3D9BC 0%, transparent 70%)" }}
+      />
+
+      {/* nav */}
+      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <Logo />
+        <nav className="flex items-center gap-6 text-sm">
+          <Link href="/login" className="hidden hover:opacity-70 sm:block">
+            Sign in
+          </Link>
+          <Link
+            href="/login"
+            className="rounded-full px-4 py-2 font-medium text-white transition-transform hover:-translate-y-0.5"
+            style={{ background: INK }}
+          >
+            Try it free
+          </Link>
+        </nav>
+      </header>
+
+      {/* hero */}
+      <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-6 pb-24 pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:pt-16">
+        <div>
+          <span
+            className="pcp-rise inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium uppercase tracking-wider"
+            style={{ background: "#EBE2D2", color: TEAL }}
+          >
+            <span style={{ color: AMBER }}>●</span> AI pet-health companion
+          </span>
+
+          <h1
+            className="pcp-rise font-display text-5xl leading-[1.05] tracking-tight sm:text-6xl"
+            style={{ animationDelay: "0.05s" }}
+          >
+            An AI that actually
+            <br />
+            knows{" "}
+            <span className="italic" style={{ color: TEAL }}>
+              your
+            </span>{" "}
+            pet.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+
+          <p
+            className="pcp-rise mt-6 max-w-md text-lg leading-relaxed"
+            style={{ color: "#5C5448", animationDelay: "0.12s" }}
+          >
+            Worried something&rsquo;s off? Ask PetCarePilot. It answers in the context of{" "}
+            <em>your</em> pet&rsquo;s history, tells you whether to watch, call the vet, or rush
+            in — and remembers everything for next time.
+          </p>
+
+          <div
+            className="pcp-rise mt-8 flex flex-wrap items-center gap-4"
+            style={{ animationDelay: "0.18s" }}
+          >
+            <Link
+              href="/login"
+              className="rounded-full px-6 py-3 text-base font-semibold text-white shadow-lg transition-transform hover:-translate-y-0.5"
+              style={{ background: TEAL, boxShadow: "0 12px 30px -10px rgba(31,111,92,0.6)" }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+              Check your pet now — free
+            </Link>
+            <Link href="#how" className="text-sm font-medium underline-offset-4 hover:underline">
+              See how it works →
+            </Link>
+          </div>
+
+          <p
+            className="pcp-rise mt-5 text-sm"
+            style={{ color: "#8A8275", animationDelay: "0.24s" }}
+          >
+            First check free · No credit card · Cancel anytime
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* faux triage card */}
+        <div className="pcp-rise pcp-float" style={{ animationDelay: "0.2s" }}>
+          <TriageCard />
         </div>
-      </main>
+      </section>
+
+      {/* trust strip */}
+      <section
+        className="relative z-10 border-y"
+        style={{ borderColor: "#E7DECE", background: "#FFFDF8" }}
+      >
+        <div className="mx-auto max-w-6xl px-6 py-5 text-center text-sm" style={{ color: "#5C5448" }}>
+          Guidance you can trust — <strong style={{ color: INK }}>never a diagnosis</strong>.
+          PetCarePilot flags real emergencies instantly and always points you to a vet when it
+          matters.
+        </div>
+      </section>
+
+      {/* value props */}
+      <section className="relative z-10 mx-auto max-w-6xl px-6 py-20">
+        <div className="grid gap-6 md:grid-cols-3">
+          {[
+            {
+              icon: "🧠",
+              title: "Remembers your pet",
+              body: "A private memory for each pet — breed, history, past symptoms, meds. Every question makes its answers more personal.",
+            },
+            {
+              icon: "⚡",
+              title: "Answers in seconds, 24/7",
+              body: "No waiting rooms at 2am. Describe what you see (add a photo) and get clear, calm guidance right away.",
+            },
+            {
+              icon: "🛟",
+              title: "Catches the scary stuff",
+              body: "Built-in red-flag detection for bloat, toxins, breathing trouble and more — so true emergencies never get missed.",
+            },
+          ].map((c, i) => (
+            <div
+              key={c.title}
+              className="pcp-rise rounded-3xl border p-7"
+              style={{
+                borderColor: "#E7DECE",
+                background: "#FFFDF8",
+                animationDelay: `${0.05 * i}s`,
+              }}
+            >
+              <div
+                className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl text-2xl"
+                style={{ background: "#F1E7D6" }}
+              >
+                {c.icon}
+              </div>
+              <h3 className="font-display text-xl" style={{ color: INK }}>
+                {c.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+                {c.body}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* how it works */}
+      <section id="how" className="relative z-10 mx-auto max-w-6xl px-6 pb-20">
+        <h2 className="font-display text-3xl tracking-tight sm:text-4xl" style={{ color: INK }}>
+          From &ldquo;is this normal?&rdquo; to peace of mind
+        </h2>
+        <div className="mt-10 grid gap-8 md:grid-cols-3">
+          {[
+            { n: "01", t: "Add your pet", d: "A quick profile — name, breed, age, anything they’re dealing with." },
+            { n: "02", t: "Ask anything", d: "Describe the worry or snap a photo. Get severity, home care, and vet questions." },
+            { n: "03", t: "It grows with you", d: "Every visit is saved, so the next answer is sharper than the last." },
+          ].map((s, i) => (
+            <div key={s.n} className="pcp-rise" style={{ animationDelay: `${0.05 * i}s` }}>
+              <div className="font-display text-5xl" style={{ color: AMBER }}>
+                {s.n}
+              </div>
+              <h3 className="mt-2 text-lg font-semibold" style={{ color: INK }}>
+                {s.t}
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+                {s.d}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* pricing CTA */}
+      <section className="relative z-10 mx-auto max-w-6xl px-6 pb-24">
+        <div
+          className="overflow-hidden rounded-[2rem] px-8 py-14 text-center"
+          style={{ background: INK, color: "#FAF6EE" }}
+        >
+          <h2 className="font-display text-3xl sm:text-4xl">Your first check is on us.</h2>
+          <p className="mx-auto mt-3 max-w-md text-sm" style={{ color: "#C9D4CD" }}>
+            Then keep every pet covered for <strong>$9.99/mo</strong> — unlimited triage, full
+            history, photo analysis, and reminders.
+          </p>
+          <Link
+            href="/login"
+            className="mt-8 inline-block rounded-full px-7 py-3 font-semibold transition-transform hover:-translate-y-0.5"
+            style={{ background: AMBER, color: "#1b1208" }}
+          >
+            Check your pet now
+          </Link>
+        </div>
+      </section>
+
+      {/* footer */}
+      <footer className="relative z-10 border-t" style={{ borderColor: "#E7DECE" }}>
+        <div
+          className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-8 text-sm sm:flex-row sm:items-center sm:justify-between"
+          style={{ color: "#8A8275" }}
+        >
+          <Logo />
+          <div className="flex gap-6">
+            <Link href="/legal/terms" className="hover:opacity-70">
+              Terms
+            </Link>
+            <Link href="/legal/privacy" className="hover:opacity-70">
+              Privacy
+            </Link>
+            <Link href="/login" className="hover:opacity-70">
+              Sign in
+            </Link>
+          </div>
+          <p>© 2026 PetCarePilot</p>
+        </div>
+        <p className="mx-auto max-w-6xl px-6 pb-8 text-xs" style={{ color: "#A89F90" }}>
+          PetCarePilot provides general guidance and education, not veterinary diagnosis or
+          treatment, and does not prescribe medication. In an emergency, contact an emergency
+          veterinarian immediately.
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+function TriageCard() {
+  return (
+    <div
+      className="rounded-[1.75rem] border p-5"
+      style={{
+        borderColor: "#E7DECE",
+        background: "#FFFDF8",
+        boxShadow: "0 30px 60px -25px rgba(21,48,43,0.35)",
+      }}
+    >
+      <div
+        className="mb-4 flex items-center gap-2 border-b pb-3"
+        style={{ borderColor: "#EFE7D8" }}
+      >
+        <span
+          className="flex h-7 w-7 items-center justify-center rounded-full text-xs"
+          style={{ background: "#F1E7D6" }}
+        >
+          🐾
+        </span>
+        <span className="text-sm font-medium" style={{ color: INK }}>
+          Bella · Labrador, 4 yrs
+        </span>
+      </div>
+
+      <div
+        className="mb-3 ml-auto w-fit max-w-[80%] rounded-2xl rounded-tr-sm px-4 py-2 text-sm"
+        style={{ background: "#EFE7D8", color: INK }}
+      >
+        She&rsquo;s limping on her back leg since this morning 😟
+      </div>
+
+      <div className="rounded-2xl border p-4" style={{ borderColor: "#E7DECE" }}>
+        <span
+          className="inline-block rounded-full px-3 py-1 text-xs font-semibold"
+          style={{ background: "#DCEAF6", color: "#1f5b86" }}
+        >
+          Monitor at home
+        </span>
+        <p className="mt-3 text-sm font-semibold" style={{ color: INK }}>
+          Likely a minor muscle strain
+        </p>
+        <p className="mt-1 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+          Bella has no prior joint issues and is eating normally — a mild limp after activity often
+          settles in a day or two.
+        </p>
+        <div className="mt-3 border-t pt-3" style={{ borderColor: "#EFE7D8" }}>
+          <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: AMBER }}>
+            Watch for
+          </p>
+          <ul className="mt-1 space-y-1 text-sm" style={{ color: "#5C5448" }}>
+            <li>• Limp getting worse or not bearing weight</li>
+            <li>• Swelling, or refusing food</li>
+          </ul>
+        </div>
+      </div>
     </div>
   );
 }
