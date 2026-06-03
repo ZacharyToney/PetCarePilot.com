@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { canRunTriage, type Entitlement } from '@/lib/billing/entitlements'
 import { runTriage } from '@/lib/triage/triage'
+import { moderateText, moderateImage } from '@/lib/moderation/sightengine'
 
 export async function POST(req: Request) {
   const supabase = await getSupabaseServer()
@@ -35,6 +36,18 @@ export async function POST(req: Request) {
   const decision = canRunTriage(profile as Entitlement, usage?.triage_count ?? 0)
   if (!decision.allowed) {
     return NextResponse.json({ error: 'paywall', reason: decision.reason }, { status: 402 })
+  }
+
+  // Content moderation (server-authoritative; fails open on API errors so anxious owners aren't blocked).
+  const textCheck = await moderateText(message)
+  if (!textCheck.ok) {
+    return NextResponse.json({ error: 'flagged', reasons: textCheck.reasons }, { status: 422 })
+  }
+  if (imageUrl) {
+    const imageCheck = await moderateImage(imageUrl)
+    if (!imageCheck.ok) {
+      return NextResponse.json({ error: 'flagged', reasons: imageCheck.reasons }, { status: 422 })
+    }
   }
 
   await supabase
