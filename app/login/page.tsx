@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { Turnstile, turnstileEnabled, type TurnstileHandle } from '@/components/turnstile'
+import { LogoMark } from '@/components/logo-mark'
 
 const INK = '#15302B'
 const TEAL = '#1F6F5C'
@@ -68,13 +69,7 @@ export default function LoginPage() {
     <div className="grid min-h-dvh place-items-center px-6" style={{ background: '#FAF6EE', color: INK }}>
       <div className="pcp-rise w-full max-w-sm space-y-5">
         <Link href="/" className="flex items-center justify-center gap-2">
-          <span
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white"
-            style={{ background: TEAL }}
-            aria-hidden
-          >
-            ⌖
-          </span>
+          <LogoMark className="h-9 w-9" />
           <span className="font-display text-xl font-semibold">PetCarePilot</span>
         </Link>
 
