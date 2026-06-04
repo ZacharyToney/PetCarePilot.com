@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseServer } from '@/lib/supabase/server'
+import { supabaseAdmin } from '@/lib/supabase/admin'
 import { canRunTriage, type Entitlement } from '@/lib/billing/entitlements'
 import { runChatTurn } from '@/lib/triage/respond'
 import { moderateText, moderateImage } from '@/lib/moderation/sightengine'
@@ -59,11 +60,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'paywall', reason: decision.reason }, { status: 402 })
   }
 
-  // Sign the user's uploaded photos server-side (don't trust client URLs) for moderation + vision.
+  // Sign the user's uploaded photos for moderation + vision. Use the service-role client:
+  // ownership is already validated above, and user-scoped signing was intermittently
+  // producing URLs our own server couldn't fetch (then photos "didn't come through").
   let imageUrls: string[] = []
   if (paths.length) {
-    const { data: signed } = await supabase.storage.from('pet-photos').createSignedUrls(paths, 3600)
+    const { data: signed, error: signErr } = await supabaseAdmin()
+      .storage.from('pet-photos')
+      .createSignedUrls(paths, 3600)
+    if (signErr) console.error('[api/triage] sign failed:', signErr.message)
     imageUrls = (signed ?? []).map((s) => s.signedUrl).filter((u): u is string => !!u)
+    if (imageUrls.length < paths.length) {
+      console.error(`[api/triage] signed ${imageUrls.length}/${paths.length} photos`)
+    }
   }
 
   // Content moderation (server-authoritative). Fails CLOSED: if the moderation service is

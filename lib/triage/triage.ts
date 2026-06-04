@@ -14,7 +14,14 @@ type ImagePart = { type: 'image'; image: Uint8Array; mediaType: string }
 async function fetchImagePart(url: string): Promise<ImagePart | null> {
   try {
     const res = await fetch(url)
-    if (!res.ok) return null
+    if (!res.ok) {
+      let host = 'bad-url'
+      try {
+        host = new URL(url).host
+      } catch {}
+      console.error(`[triage] image fetch ${res.status} (${host})`)
+      return null
+    }
     const ct = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || ''
     // Vision models only accept these. AVIF/HEIC, error pages, etc. are skipped
     // (the client converts uploads to JPEG, so this is a defensive backstop).
@@ -40,7 +47,9 @@ async function describeOne(part: ImagePart, petName: string): Promise<string | n
       content: [
         {
           type: 'text' as const,
-          text: `Describe what you can see in this photo of ${petName} that could matter for a pet health check. Note anything visible such as skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge. Be factual and brief. If nothing health-relevant is visible, say so.`,
+          text: `Look at this photo for a pet health check on ${petName}.
+- If it shows a pet, describe anything visible that could matter (skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge). Be factual and brief. If nothing health-relevant is visible, say so.
+- If it does NOT show a pet (for example a person, a cartoon, an object, or a screenshot), do not identify any specific individual; just briefly note that it does not appear to show a pet and what it generally looks like.`,
         },
         part,
       ],
