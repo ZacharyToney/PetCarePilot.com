@@ -39,7 +39,7 @@ export default async function DashboardPage() {
         </div>
         <Link
           href="/pets/new"
-          className="rounded-full px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
+          className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
           style={{ background: '#1F6F5C' }}
         >
           + Add a pet

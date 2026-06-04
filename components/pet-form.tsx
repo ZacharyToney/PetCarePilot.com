@@ -1,12 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { maxPets } from '@/lib/billing/entitlements'
 import { Autocomplete, TagAutocomplete } from '@/components/autocomplete'
 import { BREEDS } from '@/lib/data/breeds'
 import { CONDITIONS } from '@/lib/data/conditions'
+import { detectWeightUnit, fromKg, toKg, type WeightUnit } from '@/lib/units'
 
 type Fields = {
   name: string
@@ -14,7 +15,9 @@ type Fields = {
   sex: string
   breed: string
   birthdate: string
-  weight_kg: string
+  // `weight` is the value shown in the chosen `weight_unit`; we store canonical kg on save.
+  weight: string
+  weight_unit: WeightUnit
   known_conditions: string
 }
 
@@ -36,7 +39,8 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
     sex: 'female',
     breed: '',
     birthdate: '',
-    weight_kg: '',
+    weight: '',
+    weight_unit: 'lb', // SSR-safe default; refined from locale for new pets in the effect below
     known_conditions: '',
     ...initial,
   })
@@ -49,8 +53,25 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  function set<K extends keyof Fields>(k: K, v: string) {
+  // For a brand-new pet, default the unit from the visitor's locale (US → lb). Editing keeps
+  // the pet's saved unit. Runs once post-mount (navigator isn't available during SSR).
+  useEffect(() => {
+    if (!editing && !initial?.weight_unit) set('weight_unit', detectWeightUnit())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function set<K extends keyof Fields>(k: K, v: Fields[K]) {
     setForm((f) => ({ ...f, [k]: v }))
+  }
+
+  // Toggle lb/kg, converting any value already typed so the number stays meaningful.
+  function setUnit(unit: WeightUnit) {
+    setForm((f) => {
+      if (f.weight_unit === unit) return f
+      const n = Number(f.weight)
+      const weight = f.weight && !Number.isNaN(n) ? String(fromKg(toKg(n, f.weight_unit), unit)) : f.weight
+      return { ...f, weight_unit: unit, weight }
+    })
   }
 
   async function save() {
@@ -75,7 +96,8 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
       sex: form.sex || null,
       breed: form.breed || null,
       birthdate: form.birthdate || null,
-      weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
+      weight_kg: form.weight ? toKg(Number(form.weight), form.weight_unit) : null,
+      weight_unit: form.weight_unit,
       known_conditions: conditions,
     }
 
@@ -150,15 +172,41 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
             />
           </div>
         </label>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block text-sm">
             <span style={{ color: '#5C5448' }}>Birthdate</span>
             <input type="date" className={inputCls} value={form.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
           </label>
-          <label className="block text-sm">
-            <span style={{ color: '#5C5448' }}>Weight (kg)</span>
-            <input type="number" className={inputCls} placeholder="12" value={form.weight_kg} onChange={(e) => set('weight_kg', e.target.value)} />
-          </label>
+          <div className="block text-sm">
+            <div className="flex items-center justify-between">
+              <span style={{ color: '#5C5448' }}>Weight</span>
+              <div className="flex overflow-hidden rounded-full border border-[#E7DECE]">
+                {(['lb', 'kg'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setUnit(u)}
+                    className="px-2.5 py-0.5 text-xs font-medium"
+                    style={{
+                      background: form.weight_unit === u ? '#1F6F5C' : 'white',
+                      color: form.weight_unit === u ? 'white' : '#5C5448',
+                    }}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              className={inputCls}
+              placeholder={form.weight_unit === 'lb' ? '26' : '12'}
+              value={form.weight}
+              onChange={(e) => set('weight', e.target.value)}
+            />
+          </div>
         </div>
         <label className="block text-sm">
           <span style={{ color: '#5C5448' }}>Sex</span>
