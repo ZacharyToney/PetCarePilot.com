@@ -108,6 +108,14 @@ export function TriageChat({
       setError('Our AI is briefly unavailable. Please try again in a moment.')
       return
     }
+    if (res.status === 429) {
+      setError('You’re going a bit fast — give it a few seconds and try again.')
+      return
+    }
+    if (res.status === 413) {
+      setError('That message is a bit long — please shorten it and try again.')
+      return
+    }
     if (!res.ok) {
       setError('Something went wrong. Please try again.')
       return
