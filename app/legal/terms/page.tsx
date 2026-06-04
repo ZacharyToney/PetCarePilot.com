@@ -35,7 +35,13 @@ export default function TermsPage() {
           <strong>Changes.</strong> We may update these terms; continued use means you accept the
           updated terms.
         </p>
-        <p>Questions? Contact zach@clearseries.com.</p>
+        <p>
+          Questions?{" "}
+          <Link href="/contact" className="underline hover:opacity-70" style={{ color: "#1F6F5C" }}>
+            Contact us
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );

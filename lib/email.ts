@@ -2,15 +2,45 @@ import { Resend } from 'resend'
 
 const FROM = 'PetCarePilot <no-reply@updates.petcarepilot.com>'
 
-export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  replyTo,
+}: {
+  to: string | string[]
+  subject: string
+  html: string
+  replyTo?: string
+}) {
   if (!process.env.RESEND_API_KEY) return
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    await resend.emails.send({ from: FROM, to, subject, html })
+    await resend.emails.send({ from: FROM, to, subject, html, ...(replyTo ? { replyTo } : {}) })
   } catch (e) {
     console.error('[email] send failed:', e)
   }
 }
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+export const contactNotificationEmail = ({
+  name,
+  email,
+  message,
+}: {
+  name: string
+  email: string
+  message: string
+}) =>
+  emailLayout(
+    `<h2 style="margin:0 0 8px">New contact message</h2>
+     <p style="margin:0 0 4px"><strong>From:</strong> ${escapeHtml(name)} &lt;${escapeHtml(email)}&gt;</p>
+     <hr style="border:none;border-top:1px solid #eee;margin:12px 0"/>
+     <p style="white-space:pre-wrap">${escapeHtml(message)}</p>
+     <p style="font-size:12px;color:#999;margin-top:12px">Reply directly to this email to respond to ${escapeHtml(name)}.</p>`,
+  )
 
 export function emailLayout(body: string) {
   return `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;color:#15302B;line-height:1.5">

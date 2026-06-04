@@ -31,7 +31,13 @@ export default function PrivacyPage() {
         <p>
           <strong>No selling.</strong> We do not sell your personal data.
         </p>
-        <p>Questions or deletion requests? Contact zach@clearseries.com.</p>
+        <p>
+          Questions or deletion requests?{" "}
+          <Link href="/contact" className="underline hover:opacity-70" style={{ color: "#1F6F5C" }}>
+            Contact us
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );
