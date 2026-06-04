@@ -5,12 +5,26 @@ import { supabaseBrowser } from '@/lib/supabase/client'
 import { Autocomplete } from '@/components/autocomplete'
 import { MEDICATIONS } from '@/lib/data/medications'
 
+const SCHEDULES = [
+  'Daily',
+  'Twice daily',
+  'Every other day',
+  'Weekly',
+  'Every 2 weeks',
+  'Monthly',
+  'Every 3 months',
+  'Every 6 months',
+  'Yearly',
+  'As needed',
+]
+
 type Med = { id: string; name: string; schedule: string | null; next_due_at: string | null }
 
 export function PetMeds({ petId, petName, initial }: { petId: string; petName: string; initial: Med[] }) {
   const [meds, setMeds] = useState<Med[]>(initial)
   const [name, setName] = useState('')
   const [schedule, setSchedule] = useState('')
+  const [customSchedule, setCustomSchedule] = useState(false)
   const [due, setDue] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +52,7 @@ export function PetMeds({ petId, petName, initial }: { petId: string; petName: s
     setMeds((m) => [...m, data])
     setName('')
     setSchedule('')
+    setCustomSchedule(false)
     setDue('')
   }
 
@@ -98,12 +113,36 @@ export function PetMeds({ petId, petName, initial }: { petId: string; petName: s
         </label>
         <label className="text-xs" style={{ color: '#5C5448' }}>
           Schedule (optional)
-          <input
-            className="mt-1 w-full rounded-md border border-[#E7DECE] px-2 py-1.5 text-sm"
-            placeholder="monthly"
-            value={schedule}
-            onChange={(e) => setSchedule(e.target.value)}
-          />
+          <select
+            className="mt-1 w-full rounded-md border border-[#E7DECE] bg-white px-2 py-1.5 text-sm"
+            value={customSchedule ? '__other__' : schedule}
+            onChange={(e) => {
+              const v = e.target.value
+              if (v === '__other__') {
+                setCustomSchedule(true)
+                setSchedule('')
+              } else {
+                setCustomSchedule(false)
+                setSchedule(v)
+              }
+            }}
+          >
+            <option value="">Select…</option>
+            {SCHEDULES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+            <option value="__other__">Other…</option>
+          </select>
+          {customSchedule && (
+            <input
+              className="mt-1 w-full rounded-md border border-[#E7DECE] px-2 py-1.5 text-sm"
+              placeholder="Custom schedule"
+              value={schedule}
+              onChange={(e) => setSchedule(e.target.value)}
+            />
+          )}
         </label>
         <label className="text-xs" style={{ color: '#5C5448' }}>
           Next due

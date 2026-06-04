@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getSupabaseServer } from '@/lib/supabase/server'
+import { signOut } from '@/app/(app)/account/actions'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await getSupabaseServer()
@@ -33,6 +34,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/account" className="hover:opacity-70">
               Account
             </Link>
+            <form action={signOut}>
+              <button type="submit" className="hover:opacity-70" style={{ color: '#8A8275' }}>
+                Sign out
+              </button>
+            </form>
           </nav>
         </div>
       </header>

@@ -5,6 +5,13 @@ import { getSupabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { stripe } from '@/lib/billing/stripe'
 
+// Signs the current user out and returns them to the login page.
+export async function signOut() {
+  const supabase = await getSupabaseServer()
+  await supabase.auth.signOut()
+  redirect('/login')
+}
+
 // Permanently deletes the signed-in user: cancels Stripe subs, removes their pet photos,
 // then deletes the auth user (FK `on delete cascade` wipes profiles/pets/events/memory).
 export async function deleteAccount() {

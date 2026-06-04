@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { canRunTriage, type Entitlement } from '@/lib/billing/entitlements'
-import { runTriage } from '@/lib/triage/triage'
+import { runChatTurn } from '@/lib/triage/respond'
 import { moderateText, moderateImage } from '@/lib/moderation/sightengine'
 import type { Json } from '@/lib/database.types'
 
@@ -67,25 +67,43 @@ export async function POST(req: Request) {
     }
   }
 
+  // Recent conversation (before this message) so follow-ups have context.
+  const { data: recentMsgs } = await supabase
+    .from('triage_messages')
+    .select('role,content')
+    .eq('pet_id', petId)
+    .order('created_at', { ascending: false })
+    .limit(16)
+  const history = (recentMsgs ?? []).reverse()
+
   await supabase
     .from('triage_messages')
     .insert({ pet_id: petId, role: 'user', content: message, image_url: imageUrl ?? null })
 
-  let result
+  let turn
   try {
-    result = await runTriage(petId, pet.name, message, imageUrl)
+    turn = await runChatTurn({ petId, petName: pet.name, history, message, imageUrl })
   } catch (err) {
-    console.error('[api/triage] runTriage failed:', err)
+    console.error('[api/triage] runChatTurn failed:', err)
     return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 })
   }
 
+  if (turn.kind === 'chat') {
+    await supabase
+      .from('triage_messages')
+      .insert({ pet_id: petId, role: 'assistant', content: turn.reply, data: null })
+    return NextResponse.json({ kind: 'chat', reply: turn.reply })
+  }
+
+  const result = turn.result
   await supabase
     .from('triage_messages')
     .insert({ pet_id: petId, role: 'assistant', content: result.headline, data: result as unknown as Json })
 
+  // Only a real triage counts against the free check.
   await supabase
     .from('usage_counters')
     .upsert({ user_id: user.id, triage_count: (usage?.triage_count ?? 0) + 1 }, { onConflict: 'user_id' })
 
-  return NextResponse.json(result)
+  return NextResponse.json({ kind: 'triage', result })
 }
