@@ -213,6 +213,8 @@ export type Database = {
           stripe_customer_id: string | null
           subscription_status: Database["public"]["Enums"]["sub_status"]
           trial_ends_at: string | null
+          trial_reminded: boolean
+          welcomed: boolean
         }
         Insert: {
           created_at?: string
@@ -222,6 +224,8 @@ export type Database = {
           stripe_customer_id?: string | null
           subscription_status?: Database["public"]["Enums"]["sub_status"]
           trial_ends_at?: string | null
+          trial_reminded?: boolean
+          welcomed?: boolean
         }
         Update: {
           created_at?: string
@@ -231,6 +235,8 @@ export type Database = {
           stripe_customer_id?: string | null
           subscription_status?: Database["public"]["Enums"]["sub_status"]
           trial_ends_at?: string | null
+          trial_reminded?: boolean
+          welcomed?: boolean
         }
         Relationships: []
       }

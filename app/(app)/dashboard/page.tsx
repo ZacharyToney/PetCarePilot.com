@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getSupabaseServer } from '@/lib/supabase/server'
+import { sendEmail, welcomeEmail } from '@/lib/email'
 
 const SPECIES_EMOJI: Record<string, string> = {
   dog: '🐶',
@@ -12,10 +13,20 @@ const SPECIES_EMOJI: Record<string, string> = {
 
 export default async function DashboardPage() {
   const supabase = await getSupabaseServer()
-  const { data: pets } = await supabase
-    .from('pets')
-    .select('id,name,species,breed')
-    .order('created_at', { ascending: true })
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  const [{ data: pets }, { data: profile }] = await Promise.all([
+    supabase.from('pets').select('id,name,species,breed').order('created_at', { ascending: true }),
+    supabase.from('profiles').select('welcomed').eq('id', user!.id).single(),
+  ])
+
+  // Send the welcome email once, on first dashboard visit.
+  if (user?.email && profile && !profile.welcomed) {
+    await sendEmail({ to: user.email, subject: 'Welcome to PetCarePilot 🐾', html: welcomeEmail() })
+    await supabase.from('profiles').update({ welcomed: true }).eq('id', user.id)
+  }
 
   return (
     <div className="space-y-6">

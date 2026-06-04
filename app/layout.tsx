@@ -19,9 +19,24 @@ const sans = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://petcarepilot.com"),
   title: "PetCarePilot — Your pet's care copilot",
   description:
     "An AI pet-health companion that actually knows your pet. Instant 'is my pet okay?' triage, a memory that grows with every visit, and a fast nudge to the vet when it matters.",
+  openGraph: {
+    title: "PetCarePilot — an AI that actually knows your pet",
+    description:
+      "Instant 'is my pet okay?' triage, personalized to your pet's history. First check free.",
+    url: "https://petcarepilot.com",
+    siteName: "PetCarePilot",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PetCarePilot — an AI that actually knows your pet",
+    description:
+      "Instant 'is my pet okay?' triage, personalized to your pet's history. First check free.",
+  },
 };
 
 export default function RootLayout({
