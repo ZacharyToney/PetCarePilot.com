@@ -285,7 +285,7 @@ export function TriageChat({
     if (data.kind === 'chat') {
       setHistory((h) => [...h, { role: 'assistant', content: data.reply, data: null }])
     } else {
-      track('triage_completed', { severity: data.result.severity })
+      track('triage', { severity: data.result.severity })
       setHistory((h) => [...h, { role: 'assistant', content: data.result.headline, data: data.result }])
     }
   }

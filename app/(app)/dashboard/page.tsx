@@ -1,6 +1,10 @@
 import Link from 'next/link'
+import { after } from 'next/server'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { sendEmail, welcomeEmail } from '@/lib/email'
+import { sendCapiEvent } from '@/lib/analytics/capi'
+import { planValue } from '@/lib/analytics/events'
+import { ConversionPixels } from '@/components/conversion-pixels'
 
 const SPECIES_EMOJI: Record<string, string> = {
   dog: '🐶',
@@ -11,7 +15,12 @@ const SPECIES_EMOJI: Record<string, string> = {
   other: '🐾',
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const sp = await searchParams
   const supabase = await getSupabaseServer()
   const {
     data: { user },
@@ -22,11 +31,24 @@ export default async function DashboardPage() {
     supabase.from('profiles').select('welcomed').eq('id', user!.id).single(),
   ])
 
-  // Send the welcome email once, on first dashboard visit.
+  // Send the welcome email once, on first dashboard visit — and fire the
+  // CompleteRegistration conversion (browser + CAPI, deduped by a shared id).
+  let registrationEventId: string | null = null
   if (user?.email && profile && !profile.welcomed) {
     await sendEmail({ to: user.email, subject: 'Welcome to PetCarePilot 🐾', html: welcomeEmail() })
     await supabase.from('profiles').update({ welcomed: true }).eq('id', user.id)
+    registrationEventId = crypto.randomUUID()
+    const eventId = registrationEventId
+    const email = user.email
+    const userId = user.id
+    after(() => sendCapiEvent({ eventName: 'CompleteRegistration', eventId, email, userId }))
   }
+
+  // After a Stripe checkout we land on /dashboard?upgraded=1&iv=<interval>&ev=<id>;
+  // fire the deduped browser StartTrial matching the webhook's CAPI StartTrial.
+  const upgraded = sp.upgraded === '1'
+  const startTrialEventId = upgraded && typeof sp.ev === 'string' ? sp.ev : null
+  const startTrialValue = upgraded ? planValue(typeof sp.iv === 'string' ? sp.iv : undefined) : null
 
   return (
     <div className="space-y-6">
@@ -86,6 +108,11 @@ export default async function DashboardPage() {
           </Link>
         </div>
       )}
+      <ConversionPixels
+        registrationEventId={registrationEventId}
+        startTrialEventId={startTrialEventId}
+        startTrialValue={startTrialValue}
+      />
     </div>
   )
 }

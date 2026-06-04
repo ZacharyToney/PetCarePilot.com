@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { LogoMark } from '@/components/logo-mark'
+import { ConversionPixels } from '@/components/conversion-pixels'
 import { getSupabaseServer } from '@/lib/supabase/server'
+import { sha256 } from '@/lib/analytics/capi'
 import { signOut } from '@/app/(app)/account/actions'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -10,6 +12,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
+
+  // Browser advanced matching for every event from this logged-in session.
+  const hashedEmail = user.email ? sha256(user.email) : null
 
   return (
     <div className="min-h-dvh" style={{ background: '#FAF6EE', color: '#15302B' }}>
@@ -38,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       <main className="mx-auto max-w-3xl p-4 sm:p-6">{children}</main>
+      <ConversionPixels hashedEmail={hashedEmail} />
     </div>
   )
 }

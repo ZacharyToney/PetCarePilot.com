@@ -3,6 +3,8 @@ import type Stripe from 'stripe'
 import { stripe } from '@/lib/billing/stripe'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendEmail, trialStartedEmail } from '@/lib/email'
+import { sendCapiEvent } from '@/lib/analytics/capi'
+import { planValue } from '@/lib/analytics/events'
 import type { Database } from '@/lib/database.types'
 
 const toIso = (unix: number | null) => (unix ? new Date(unix * 1000).toISOString() : null)
@@ -60,6 +62,18 @@ export async function POST(req: Request) {
             html: trialStartedEmail(),
           })
         }
+        // Server-side StartTrial conversion. Shares trial_event_id with the browser
+        // event fired on the ?upgraded redirect so Meta dedupes the pair.
+        const md = s.metadata ?? {}
+        await sendCapiEvent({
+          eventName: 'StartTrial',
+          eventId: md.trial_event_id || `trial_${s.id}`,
+          email: prof?.email,
+          userId: md.user_id,
+          value: planValue(md.interval),
+          fbp: md.fbp,
+          fbc: md.fbc,
+        })
       }
       break
     }
@@ -73,6 +87,23 @@ export async function POST(req: Request) {
         plan: status === 'canceled' ? 'free' : 'pro',
         trial_ends_at: toIso(sub.trial_end),
       })
+      // Fire the paid Subscribe conversion exactly once: on the trialing→active
+      // transition. Deterministic event_id makes Stripe webhook retries idempotent.
+      const prev = (event.data as { previous_attributes?: { status?: string } }).previous_attributes
+      if (event.type === 'customer.subscription.updated' && sub.status === 'active' && prev?.status === 'trialing') {
+        const { data: prof } = await admin
+          .from('profiles')
+          .select('id,email')
+          .eq('stripe_customer_id', String(sub.customer))
+          .single()
+        await sendCapiEvent({
+          eventName: 'Subscribe',
+          eventId: `subscribe_${sub.id}`,
+          email: prof?.email,
+          userId: (sub.metadata?.user_id as string | undefined) ?? prof?.id,
+          value: planValue(sub.metadata?.interval as string | undefined),
+        })
+      }
       break
     }
   }

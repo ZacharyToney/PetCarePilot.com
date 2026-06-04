@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { track } from '@/lib/analytics'
+import { planValue, CURRENCY } from '@/lib/analytics/events'
 
 async function go(url: string, body?: object) {
   const res = await fetch(url, {
@@ -11,6 +12,20 @@ async function go(url: string, body?: object) {
   })
   const data = (await res.json()) as { url?: string }
   if (data.url) window.location.href = data.url
+}
+
+function newEventId(): string {
+  try {
+    return crypto.randomUUID()
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  }
+}
+
+function readCookie(name: string): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  const m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'))
+  return m ? decodeURIComponent(m[1]) : undefined
 }
 
 export function BillingActions({ paid }: { paid: boolean }) {
@@ -67,8 +82,16 @@ export function BillingActions({ paid }: { paid: boolean }) {
             <button
               onClick={async () => {
                 setLoading(true)
-                track('begin_checkout', { interval: p.interval, value: p.interval === 'annual' ? 79 : 9.99 })
-                await go('/api/stripe/checkout', { interval: p.interval })
+                // Generate the StartTrial event id now and thread it through Stripe so the
+                // post-checkout browser event and the webhook CAPI event share an id (dedupe).
+                const trialEventId = newEventId()
+                track('begin_checkout', { value: planValue(p.interval), currency: CURRENCY })
+                await go('/api/stripe/checkout', {
+                  interval: p.interval,
+                  trialEventId,
+                  fbp: readCookie('_fbp'),
+                  fbc: readCookie('_fbc'),
+                })
               }}
               disabled={loading}
               className="mt-3 rounded-full px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
