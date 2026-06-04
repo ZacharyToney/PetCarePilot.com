@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { track } from '@/lib/analytics'
 
 async function go(url: string, body?: object) {
   const res = await fetch(url, {
@@ -40,6 +41,7 @@ export function BillingActions({ paid }: { paid: boolean }) {
           key={p.interval}
           onClick={async () => {
             setLoading(true)
+            track('begin_checkout', { interval: p.interval, value: p.interval === 'annual' ? 79 : 9.99 })
             await go('/api/stripe/checkout', { interval: p.interval })
           }}
           disabled={loading}
