@@ -99,6 +99,10 @@ export function TriageChat({
       )
       return
     }
+    if (res.status === 502) {
+      setError('Our AI is briefly unavailable. Please try again in a moment.')
+      return
+    }
     if (!res.ok) {
       setError('Something went wrong. Please try again.')
       return

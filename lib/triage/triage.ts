@@ -31,12 +31,15 @@ export async function runTriage(
     })
   }
 
-  const { object } = await generateObject({
-    model: MODELS.triage,
-    schema: TriageResult,
-    system: SYSTEM,
-    messages: [{ role: 'user', content: parts }],
-  })
+  const messages = [{ role: 'user' as const, content: parts }]
+  let object: TriageResult
+  try {
+    object = (await generateObject({ model: MODELS.triage, schema: TriageResult, system: SYSTEM, messages })).object
+  } catch (err) {
+    // Primary model hiccup (e.g. gateway/provider error) — retry once on a different provider.
+    console.error('[triage] primary model failed, using fallback:', err)
+    object = (await generateObject({ model: MODELS.triageFallback, schema: TriageResult, system: SYSTEM, messages })).object
+  }
 
   // Deterministic safety override wins ties.
   const result: TriageResult =
