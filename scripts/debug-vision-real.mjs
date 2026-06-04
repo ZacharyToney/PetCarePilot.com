@@ -3,9 +3,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { generateText } from 'ai'
 
-// A real dog photo uploaded during testing (from storage.objects).
+// The actual iPhone photo that failed ("not seeing a photo") on 2026-06-04 19:01.
 const PATH =
-  'd766f3a5-333d-4993-a11b-c0002b65d169/029ce50b-d63a-48f6-80c2-f8a4e0e6cdaa/3177b1f1-6c4d-4601-a6e3-70fbe5a64a94.jpg'
+  process.env.DEBUG_PATH ??
+  'd766f3a5-333d-4993-a11b-c0002b65d169/029ce50b-d63a-48f6-80c2-f8a4e0e6cdaa/42dae760-c096-49ba-9753-37ba8ef9d8cc.jpg'
 
 const sb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -22,25 +23,35 @@ console.log('fetch status:', res.status, '| content-type:', res.headers.get('con
 const bytes = new Uint8Array(await res.arrayBuffer())
 console.log('bytes:', bytes.length)
 
-try {
-  const { text } = await generateText({
-    model: process.env.TRIAGE_MODEL ?? 'anthropic/claude-haiku-4-5',
-    messages: [
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: 'Describe this pet photo briefly.' },
-          { type: 'image', image: bytes, mediaType: 'image/jpeg' },
-        ],
-      },
-    ],
-  })
-  console.log('\n✅ VISION OK:', text.slice(0, 250))
-} catch (err) {
-  console.log('\n❌ VISION FAILED')
-  console.log('  name:', err?.name)
-  console.log('  message:', err?.message)
-  if (err?.statusCode) console.log('  statusCode:', err.statusCode)
-  if (err?.responseBody) console.log('  responseBody:', err.responseBody)
-  if (err?.cause?.responseBody) console.log('  cause.responseBody:', err.cause.responseBody)
+const MODELS = [
+  process.env.TRIAGE_MODEL ?? 'anthropic/claude-haiku-4-5',
+  'openai/gpt-4.1-mini',
+  'google/gemini-2.5-flash',
+  'anthropic/claude-sonnet-4-6',
+]
+
+for (const model of MODELS) {
+  console.log(`\n=== ${model} ===`)
+  try {
+    const r = await generateText({
+      model,
+      maxRetries: 2,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Describe this pet photo briefly.' },
+            { type: 'image', image: bytes, mediaType: 'image/jpeg' },
+          ],
+        },
+      ],
+    })
+    console.log('  finishReason:', r.finishReason, '| text.length:', r.text.length)
+    console.log(r.text.length ? `  ✅ ${r.text.slice(0, 200)}` : '  ⚠️ EMPTY TEXT (this is the silent-null bug)')
+  } catch (err) {
+    console.log('  ❌ name:', err?.name, '| message:', err?.message)
+    if (err?.statusCode) console.log('  statusCode:', err.statusCode)
+    if (err?.responseBody) console.log('  responseBody:', String(err.responseBody).slice(0, 400))
+    if (err?.cause?.responseBody) console.log('  cause.responseBody:', String(err.cause.responseBody).slice(0, 400))
+  }
 }

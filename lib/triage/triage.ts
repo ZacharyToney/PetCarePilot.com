@@ -55,19 +55,28 @@ async function describeOne(part: ImagePart, petName: string): Promise<string | n
       ],
     },
   ]
-  try {
-    return cleanProse((await generateText({ model: MODELS.triage, messages })).text)
-  } catch (err1) {
-    const e1 = err1 as { name?: string; message?: string }
-    console.error(`[triage] vision primary failed: ${e1?.name ?? ''} ${e1?.message ?? err1}`)
+  // Try a model; a thrown error OR an empty response both count as a miss (an empty
+  // string would otherwise be silently filtered to null downstream — the prod bug).
+  async function tryModel(model: string, label: string): Promise<string | null> {
     try {
-      return cleanProse((await generateText({ model: MODELS.triageFallback, messages })).text)
-    } catch (err2) {
-      const e2 = err2 as { name?: string; message?: string }
-      console.error(`[triage] vision fallback failed: ${e2?.name ?? ''} ${e2?.message ?? err2}`)
+      const r = await generateText({ model, messages, maxRetries: 2 })
+      const out = cleanProse(r.text)
+      if (!out) {
+        console.error(`[triage] vision ${label} empty (finishReason=${r.finishReason})`)
+        return null
+      }
+      return out
+    } catch (err) {
+      const e = err as { name?: string; message?: string; statusCode?: number }
+      console.error(
+        `[triage] vision ${label} failed: ${e?.name ?? ''} ${e?.message ?? err} ${e?.statusCode ?? ''}`,
+      )
       return null
     }
   }
+  return (
+    (await tryModel(MODELS.vision, 'primary')) ?? (await tryModel(MODELS.visionFallback, 'fallback'))
+  )
 }
 
 // Describe up to a few attached photos as plain text. Each image is described in its

@@ -205,6 +205,7 @@ export type Database = {
           species: string
           user_id: string
           weight_kg: number | null
+          weight_unit: string
         }
         Insert: {
           birthdate?: string | null
@@ -219,6 +220,7 @@ export type Database = {
           species?: string
           user_id: string
           weight_kg?: number | null
+          weight_unit?: string
         }
         Update: {
           birthdate?: string | null
@@ -233,6 +235,7 @@ export type Database = {
           species?: string
           user_id?: string
           weight_kg?: number | null
+          weight_unit?: string
         }
         Relationships: []
       }

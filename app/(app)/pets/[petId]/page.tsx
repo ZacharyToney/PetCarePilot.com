@@ -4,6 +4,7 @@ import { getSupabaseServer } from '@/lib/supabase/server'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
 import { PetMeds } from '@/components/pet-meds'
 import { cleanProse } from '@/lib/text'
+import { formatWeight } from '@/lib/units'
 
 const SPECIES_EMOJI: Record<string, string> = {
   dog: '🐶',
@@ -55,7 +56,7 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
   const lastChecked = events?.[0]?.occurred_at
   const chips = [
     ageLabel(pet.birthdate),
-    pet.weight_kg ? `${pet.weight_kg} kg` : null,
+    pet.weight_kg ? formatWeight(pet.weight_kg, pet.weight_unit) : null,
     pet.sex ? `${pet.sex}${pet.neutered ? ' · fixed' : ''}` : null,
     ...(pet.known_conditions ?? []),
   ].filter(Boolean) as string[]
