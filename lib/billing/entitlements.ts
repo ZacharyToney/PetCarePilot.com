@@ -17,8 +17,14 @@ export interface TriageDecision {
 function isPaid(e: Entitlement): boolean {
   // Stripe manages the trial (card captured at Checkout): `trialing` and `active` both grant access.
   // Trial-end / payment failure flips the status to past_due/canceled via the webhook.
-  const entitled = e.subscription_status === 'active' || e.subscription_status === 'trialing'
-  return entitled && (e.plan === 'pro' || e.plan === 'family')
+  if (!(e.plan === 'pro' || e.plan === 'family')) return false
+  if (e.subscription_status === 'active') return true
+  if (e.subscription_status === 'trialing') {
+    // Belt-and-suspenders: if a webhook were ever missed, don't let an expired
+    // trial keep access forever — require the trial end to be unset or in the future.
+    return !e.trial_ends_at || new Date(e.trial_ends_at).getTime() > Date.now()
+  }
+  return false
 }
 
 export function canRunTriage(e: Entitlement, usedThisPeriod: number): TriageDecision {

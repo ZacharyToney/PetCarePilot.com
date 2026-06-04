@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   }
 
   // RLS also enforces ownership, but fail fast with a clear 404.
-  const { data: pet } = await supabase.from('pets').select('id').eq('id', petId).single()
+  const { data: pet } = await supabase.from('pets').select('id,name').eq('id', petId).single()
   if (!pet) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
   // Common-sense rate limit: at most ~8 questions / 60s per pet.
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
 
   let result
   try {
-    result = await runTriage(petId, message, imageUrl)
+    result = await runTriage(petId, pet.name, message, imageUrl)
   } catch (err) {
     console.error('[api/triage] runTriage failed:', err)
     return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 })

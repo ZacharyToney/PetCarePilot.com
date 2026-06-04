@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { AccountActions } from '@/components/account-actions'
 
@@ -24,6 +25,9 @@ export default async function AccountPage() {
         <p className="mt-2 text-sm capitalize" style={{ color: '#5C5448' }}>
           Plan: {profile?.plan} · {profile?.subscription_status}
         </p>
+        <Link href="/billing" className="mt-2 inline-block text-sm font-medium hover:underline" style={{ color: '#1F6F5C' }}>
+          Manage plan & billing →
+        </Link>
       </div>
 
       <AccountActions />

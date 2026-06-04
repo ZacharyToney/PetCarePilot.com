@@ -21,11 +21,18 @@ export default async function BillingPage() {
     .eq('id', user!.id)
     .single()
 
-  const paid = profile?.subscription_status === 'active'
+  const active = profile?.subscription_status === 'active'
   const onTrial =
     profile?.subscription_status === 'trialing' &&
     profile.trial_ends_at &&
     new Date(profile.trial_ends_at) > new Date()
+  const subscribed = active || !!onTrial
+  const trialDaysLeft = onTrial
+    ? Math.max(
+        0,
+        Math.ceil((new Date(profile!.trial_ends_at!).getTime() - new Date().getTime()) / 86_400_000),
+      )
+    : 0
 
   return (
     <div className="space-y-6">
@@ -35,19 +42,31 @@ export default async function BillingPage() {
         <p className="text-sm" style={{ color: '#8A8275' }}>
           Current plan
         </p>
-        <p className="text-lg font-medium capitalize">
-          {profile?.plan} · {profile?.subscription_status}
-        </p>
-        {onTrial && (
-          <p className="text-sm" style={{ color: '#5C5448' }}>
-            Trial ends {new Date(profile!.trial_ends_at!).toLocaleDateString()}
+        {onTrial ? (
+          <>
+            <p className="text-lg font-medium" style={{ color: '#1F6F5C' }}>
+              Pro · Free trial
+            </p>
+            <p className="text-sm" style={{ color: '#5C5448' }}>
+              {trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left · then $9.99/mo. Cancel anytime before{' '}
+              {new Date(profile!.trial_ends_at!).toLocaleDateString()} and you won’t be charged.
+            </p>
+          </>
+        ) : (
+          <p className="text-lg font-medium capitalize">
+            {profile?.plan} · {profile?.subscription_status}
           </p>
         )}
       </div>
 
-      {!paid && (
+      {!subscribed && (
         <section className="space-y-4 rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-5">
-          <h2 className="font-display text-xl">PetCarePilot Pro</h2>
+          <div>
+            <h2 className="font-display text-2xl">Try Pro free for 7 days</h2>
+            <p className="text-sm" style={{ color: '#5C5448' }}>
+              No charge today. We’ll remind you before your trial ends, and you can cancel anytime.
+            </p>
+          </div>
           <ul className="space-y-1 text-sm" style={{ color: '#5C5448' }}>
             {PRO_FEATURES.map((f) => (
               <li key={f} className="flex items-center gap-2">
@@ -55,18 +74,21 @@ export default async function BillingPage() {
               </li>
             ))}
           </ul>
-          <p className="text-sm" style={{ color: '#5C5448' }}>
-            Start with a <strong>7-day free trial</strong> — your card isn’t charged until the trial ends,
-            and you can cancel anytime.
-          </p>
-          <BillingActions paid={paid} />
+          <BillingActions paid={false} />
           <p className="text-xs" style={{ color: '#A89F90' }}>
             🔒 Payments secured by Stripe. We never store your card details.
           </p>
         </section>
       )}
 
-      {paid && <BillingActions paid={paid} />}
+      {subscribed && (
+        <section className="space-y-3 rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-5">
+          <p className="text-sm" style={{ color: '#5C5448' }}>
+            Manage your plan, update your card, or cancel anytime.
+          </p>
+          <BillingActions paid />
+        </section>
+      )}
     </div>
   )
 }

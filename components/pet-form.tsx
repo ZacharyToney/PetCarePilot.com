@@ -4,6 +4,9 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { maxPets } from '@/lib/billing/entitlements'
+import { Autocomplete, TagAutocomplete } from '@/components/autocomplete'
+import { BREEDS } from '@/lib/data/breeds'
+import { CONDITIONS } from '@/lib/data/conditions'
 
 type Fields = {
   name: string
@@ -37,6 +40,12 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
     known_conditions: '',
     ...initial,
   })
+  const [conditions, setConditions] = useState<string[]>(() =>
+    (initial?.known_conditions ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -67,9 +76,7 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
       breed: form.breed || null,
       birthdate: form.birthdate || null,
       weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
-      known_conditions: form.known_conditions
-        ? form.known_conditions.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
+      known_conditions: conditions,
     }
 
     if (editing) {
@@ -134,7 +141,14 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
         </label>
         <label className="block text-sm">
           <span style={{ color: '#5C5448' }}>Breed</span>
-          <input className={inputCls} placeholder="Labrador" value={form.breed} onChange={(e) => set('breed', e.target.value)} />
+          <div className="mt-1">
+            <Autocomplete
+              value={form.breed}
+              onChange={(v) => set('breed', v)}
+              options={BREEDS[form.species] ?? []}
+              placeholder="Start typing a breed…"
+            />
+          </div>
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm">
@@ -159,13 +173,15 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
           </select>
         </label>
         <label className="block text-sm">
-          <span style={{ color: '#5C5448' }}>Known conditions (comma-separated)</span>
-          <input
-            className={inputCls}
-            placeholder="hip dysplasia, allergies"
-            value={form.known_conditions}
-            onChange={(e) => set('known_conditions', e.target.value)}
-          />
+          <span style={{ color: '#5C5448' }}>Known conditions</span>
+          <div className="mt-1">
+            <TagAutocomplete
+              values={conditions}
+              onChange={setConditions}
+              options={CONDITIONS}
+              placeholder="Type to search, Enter to add…"
+            />
+          </div>
         </label>
       </div>
 

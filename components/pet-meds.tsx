@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { supabaseBrowser } from '@/lib/supabase/client'
+import { Autocomplete } from '@/components/autocomplete'
+import { MEDICATIONS } from '@/lib/data/medications'
 
 type Med = { id: string; name: string; schedule: string | null; next_due_at: string | null }
 
@@ -84,12 +86,15 @@ export function PetMeds({ petId, petName, initial }: { petId: string; petName: s
       <div className="grid gap-2 rounded-xl border border-dashed border-[#E7DECE] p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <label className="text-xs" style={{ color: '#5C5448' }}>
           Medication / vaccine
-          <input
-            className="mt-1 w-full rounded-md border border-[#E7DECE] px-2 py-1.5 text-sm"
-            placeholder="e.g. Heartgard"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          <div className="mt-1">
+            <Autocomplete
+              value={name}
+              onChange={setName}
+              options={MEDICATIONS}
+              placeholder="e.g. Heartgard"
+              className="w-full rounded-md border border-[#E7DECE] bg-white px-2 py-1.5 text-sm"
+            />
+          </div>
         </label>
         <label className="text-xs" style={{ color: '#5C5448' }}>
           Schedule (optional)
