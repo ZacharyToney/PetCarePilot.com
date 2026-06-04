@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { LogoMark } from '@/components/logo-mark'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { signOut } from '@/app/(app)/account/actions'
 
@@ -15,13 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="border-b" style={{ borderColor: '#E7DECE', background: '#FFFDF8' }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between p-4">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-full text-sm text-white"
-              style={{ background: '#1F6F5C' }}
-              aria-hidden
-            >
-              ⌖
-            </span>
+            <LogoMark className="h-7 w-7" />
             <span className="font-display text-lg font-semibold">PetCarePilot</span>
           </Link>
           <nav className="flex items-center gap-4 text-sm" style={{ color: '#5C5448' }}>

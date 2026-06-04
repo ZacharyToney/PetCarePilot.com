@@ -1,15 +1,22 @@
 import Link from "next/link";
+import { LogoMark } from "@/components/logo-mark";
 
 export const metadata = { title: "Terms · PetCarePilot" };
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-6 py-16" style={{ background: "#FAF6EE", color: "#15302B" }}>
-      <Link href="/" className="text-sm hover:opacity-70">← PetCarePilot</Link>
-      <h1 className="font-display mt-4 text-4xl">Terms of Service</h1>
+    <main className="min-h-dvh w-full px-6 py-16" style={{ background: "#FAF6EE", color: "#15302B" }}>
+      <div className="mx-auto max-w-6xl">
+      <Link href="/" className="inline-flex items-center gap-2 text-sm hover:opacity-70">
+        <LogoMark className="h-5 w-5" /> PetCarePilot
+      </Link>
+      <h1 className="font-display mt-5 text-4xl">Terms of Service</h1>
       <p className="mt-2 text-sm" style={{ color: "#8A8275" }}>Last updated: June 3, 2026</p>
 
-      <div className="mt-8 space-y-5 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+      <div
+        className="mt-8 rounded-2xl border p-8 text-base leading-relaxed md:columns-2 md:gap-12 [&>p]:mb-5 [&>p]:break-inside-avoid"
+        style={{ background: "#FFFDF8", borderColor: "#E7DECE", color: "#5C5448" }}
+      >
         <p>
           <strong>Not veterinary care.</strong> PetCarePilot provides general guidance and educational
           information only. It is <strong>not</strong> a substitute for professional veterinary diagnosis,
@@ -42,6 +49,7 @@ export default function TermsPage() {
           </Link>
           .
         </p>
+      </div>
       </div>
     </main>
   );
