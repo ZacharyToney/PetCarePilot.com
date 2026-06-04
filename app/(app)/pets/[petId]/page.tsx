@@ -70,7 +70,10 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-3xl tracking-tight">{pet.name}</h1>
             <p className="text-sm" style={{ color: '#8A8275' }}>
-              {pet.breed ?? pet.species}
+              {pet.breed ?? pet.species} ·{' '}
+              <Link href={`/pets/${pet.id}/edit`} className="hover:underline">
+                Edit
+              </Link>
             </p>
             {chips.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">

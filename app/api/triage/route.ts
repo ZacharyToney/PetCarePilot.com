@@ -19,9 +19,25 @@ export async function POST(req: Request) {
   }
   if (!petId || !message) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
 
+  // Input validation
+  if (message.length > 4000) return NextResponse.json({ error: 'too_long' }, { status: 413 })
+  if (imageUrl && !/^https:\/\//.test(imageUrl)) {
+    return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+  }
+
   // RLS also enforces ownership, but fail fast with a clear 404.
   const { data: pet } = await supabase.from('pets').select('id').eq('id', petId).single()
   if (!pet) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+
+  // Common-sense rate limit: at most ~8 questions / 60s per pet.
+  const since = new Date(Date.now() - 60_000).toISOString()
+  const { count: recent } = await supabase
+    .from('triage_messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('pet_id', petId)
+    .eq('role', 'user')
+    .gte('created_at', since)
+  if ((recent ?? 0) >= 8) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
 
   const { data: profile } = await supabase
     .from('profiles')
