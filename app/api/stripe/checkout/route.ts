@@ -41,6 +41,12 @@ export async function POST(req: Request) {
   if (trialEventId) metadata.trial_event_id = trialEventId
   if (fbp) metadata.fbp = fbp
   if (fbc) metadata.fbc = fbc
+  // Capture the user's IP + UA here (a real user request) so the webhook's server-side
+  // StartTrial/Subscribe/Purchase CAPI events carry them for Meta match quality.
+  const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  const clientUa = req.headers.get('user-agent')
+  if (clientIp) metadata.client_ip = clientIp
+  if (clientUa) metadata.client_ua = clientUa.slice(0, 480)
 
   const successParams = new URLSearchParams({ upgraded: '1', iv: interval })
   if (trialEventId) successParams.set('ev', trialEventId)
