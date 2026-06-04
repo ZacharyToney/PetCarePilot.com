@@ -128,9 +128,15 @@ export function TriageChat({
       setError('Something went wrong. Please try again.')
       return
     }
-    const data = (await res.json()) as TriageResult
-    track('triage_completed', { severity: data.severity })
-    setHistory((h) => [...h, { role: 'assistant', content: data.headline, data }])
+    const data = (await res.json()) as
+      | { kind: 'chat'; reply: string }
+      | { kind: 'triage'; result: TriageResult }
+    if (data.kind === 'chat') {
+      setHistory((h) => [...h, { role: 'assistant', content: data.reply, data: null }])
+    } else {
+      track('triage_completed', { severity: data.result.severity })
+      setHistory((h) => [...h, { role: 'assistant', content: data.result.headline, data: data.result }])
+    }
   }
 
   return (
