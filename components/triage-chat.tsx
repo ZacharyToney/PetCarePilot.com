@@ -5,6 +5,7 @@ import Link from 'next/link'
 import type { TriageResult } from '@/lib/triage/schema'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
 import { supabaseBrowser } from '@/lib/supabase/client'
+import { track } from '@/lib/analytics'
 
 type Msg = { role: string; content: string }
 
@@ -112,6 +113,7 @@ export function TriageChat({
 
     if (res.status === 402) {
       setPaywall(true)
+      track('paywall_shown')
       return
     }
     if (res.status === 422) {
@@ -130,6 +132,7 @@ export function TriageChat({
     }
     const data = (await res.json()) as TriageResult
     setResult(data)
+    track('triage_completed', { severity: data.severity })
     setHistory((h) => [...h, { role: 'assistant', content: data.headline }])
   }
 
