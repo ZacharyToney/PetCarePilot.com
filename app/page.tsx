@@ -4,6 +4,29 @@ const TEAL = "#1F6F5C";
 const INK = "#15302B";
 const AMBER = "#D9853B";
 
+const FAQS: { q: string; a: string }[] = [
+  {
+    q: "Is this a replacement for my vet?",
+    a: "No. PetCarePilot gives guidance and education — it helps you decide whether to watch at home, see a vet soon, or treat it as an emergency, and it flags red flags instantly. It never diagnoses or prescribes. Always see a vet for real concerns.",
+  },
+  {
+    q: "What pets does it work for?",
+    a: "Dogs, cats, birds, rabbits, reptiles, and more — it adapts to your specific pet's species, breed, age, and history.",
+  },
+  {
+    q: "How does the “memory” work?",
+    a: "Each pet gets a private memory of their profile and past visits, so every answer is tailored to your pet and gets sharper over time — not generic advice.",
+  },
+  {
+    q: "Is my data private?",
+    a: "Yes. Your pet's records are private to your account, and we never sell your data. You can delete your account and data anytime.",
+  },
+  {
+    q: "How much does it cost?",
+    a: "Your first check is free. After that it's a 7-day free trial (card required), then $9.99/mo or $79/yr. Cancel anytime.",
+  },
+];
+
 function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2">
@@ -196,6 +219,29 @@ export default function LandingPage() {
                 {s.d}
               </p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="relative z-10 mx-auto max-w-3xl px-6 pb-20">
+        <h2 className="font-display text-3xl tracking-tight sm:text-4xl" style={{ color: INK }}>
+          Questions, answered
+        </h2>
+        <div className="mt-8 space-y-3">
+          {FAQS.map((f) => (
+            <details
+              key={f.q}
+              className="rounded-2xl border p-4"
+              style={{ borderColor: "#E7DECE", background: "#FFFDF8" }}
+            >
+              <summary className="cursor-pointer list-none font-medium" style={{ color: INK }}>
+                {f.q}
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+                {f.a}
+              </p>
+            </details>
           ))}
         </div>
       </section>

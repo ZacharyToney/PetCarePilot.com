@@ -8,7 +8,9 @@ import { TriageResultCard } from '@/components/triage-result-card'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { track } from '@/lib/analytics'
 
-type Msg = { role: string; content: string; data?: TriageResult | null }
+type Msg = { role: string; content: string; data?: TriageResult | null; imageUrl?: string }
+
+const QUICK_STARTS = ['Limping', 'Not eating', 'Vomiting', 'Lethargic', 'Skin or rash', 'Diarrhea']
 
 const FUN_FACTS = [
   'A dog’s sense of smell is up to 100,000× more sensitive than ours.',
@@ -84,7 +86,8 @@ export function TriageChat({
       return
     }
 
-    setHistory((h) => [...h, { role: 'user', content: message }])
+    const localPreview = file ? URL.createObjectURL(file) : undefined
+    setHistory((h) => [...h, { role: 'user', content: message, imageUrl: localPreview }])
     setInput('')
 
     const res = await fetch('/api/triage', {
@@ -146,10 +149,14 @@ export function TriageChat({
           m.role === 'user' ? (
             <div
               key={i}
-              className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-2 text-sm text-white"
+              className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm px-3 py-2 text-sm text-white"
               style={{ background: '#1F6F5C' }}
             >
-              {m.content}
+              {m.imageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.imageUrl} alt="" className="mb-1 max-h-44 w-full rounded-lg object-cover" />
+              )}
+              <span>{m.content}</span>
             </div>
           ) : m.data ? (
             <TriageResultCard key={i} result={m.data} />
@@ -198,6 +205,20 @@ export function TriageChat({
 
       {/* Sticky composer — always reachable without scrolling to the end */}
       <div className="sticky bottom-0 mt-3 space-y-2 pb-2 pt-3" style={{ background: '#FAF6EE' }}>
+        {history.length === 0 && !input && (
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_STARTS.map((q) => (
+              <button
+                key={q}
+                onClick={() => setInput(`${petName} — ${q.toLowerCase()}: `)}
+                className="rounded-full border border-[#E7DECE] bg-[#FFFDF8] px-3 py-1 text-xs"
+                style={{ color: '#5C5448' }}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
         <textarea
           className="w-full rounded-xl border border-[#E7DECE] bg-[#FFFDF8] p-3 text-sm"
           rows={2}
