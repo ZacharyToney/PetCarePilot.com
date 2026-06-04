@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
+import { PetMeds } from '@/components/pet-meds'
 
 const SEVERITY_BADGE: Record<string, string> = {
   emergency: 'bg-red-100 text-red-800',
@@ -17,7 +18,7 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
   const { data: pet } = await supabase.from('pets').select('*').eq('id', petId).single()
   if (!pet) notFound()
 
-  const [{ data: summary }, { data: events }] = await Promise.all([
+  const [{ data: summary }, { data: events }, { data: meds }] = await Promise.all([
     supabase.from('pet_summaries').select('summary').eq('pet_id', petId).maybeSingle(),
     supabase
       .from('health_events')
@@ -25,6 +26,12 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
       .eq('pet_id', petId)
       .order('occurred_at', { ascending: false })
       .limit(50),
+    supabase
+      .from('pet_meds')
+      .select('id,name,schedule,next_due_at')
+      .eq('pet_id', petId)
+      .eq('active', true)
+      .order('next_due_at', { ascending: true, nullsFirst: false }),
   ])
 
   return (
@@ -36,7 +43,8 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
         </div>
         <Link
           href={`/pets/${pet.id}/triage`}
-          className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white"
+          className="rounded-full px-4 py-2 text-sm font-medium text-white"
+          style={{ background: '#1F6F5C' }}
         >
           Ask about {pet.name}
         </Link>
@@ -79,6 +87,8 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
           </p>
         )}
       </section>
+
+      <PetMeds petId={pet.id} petName={pet.name} initial={meds ?? []} />
 
       <MedicalDisclaimer />
     </div>
