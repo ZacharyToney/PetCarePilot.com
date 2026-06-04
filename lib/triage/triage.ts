@@ -13,7 +13,7 @@ import { cleanProse } from '@/lib/text'
 // URL, and we keep the structured triage call text-only (vision + structured output
 // together was failing through the gateway). Returns null on any failure (degrade
 // gracefully to a text-only triage).
-async function describeImage(imageUrl: string, petName: string): Promise<string | null> {
+export async function describeImage(imageUrl: string, petName: string): Promise<string | null> {
   try {
     const res = await fetch(imageUrl)
     if (!res.ok) return null
@@ -59,7 +59,7 @@ Safety (never break these):
 - When you're unsure, lean toward suggesting a vet.
 - Severity: emergency = go to an ER vet now; vet_soon = see a vet within 24 to 48 hours; monitor = watch at home; info = general guidance.
 
-Use ${petName}'s profile and past records to personalize your answer. Write memoryNote as one short, factual sentence about today's concern for ${petName}'s long-term record.`
+Base your assessment on the CURRENT message and photo. Use ${petName}'s profile and past records as background to personalize, but do not assume a past issue is recurring unless the current message or photo actually shows it. Write memoryNote as one short, factual sentence about today's concern for ${petName}'s long-term record.`
 }
 
 type Part = { type: 'text'; text: string }
@@ -69,17 +69,17 @@ export async function runTriage(
   petName: string,
   message: string,
   imageUrl?: string,
+  photoObservations?: string | null,
 ): Promise<TriageResult> {
   const SYSTEM = buildSystem(companionName(petId), petName)
   const flag = detectEmergency(message)
   const { context } = await retrieveContext(petId, message)
 
   // Vision runs as a separate text-describe step; the structured call stays text-only.
-  let photoNote = ''
-  if (imageUrl) {
-    const desc = await describeImage(imageUrl, petName)
-    if (desc) photoNote = `\n\nPHOTO OBSERVATIONS (from a photo the owner attached):\n${desc}`
-  }
+  // Reuse a precomputed description (from the router) if provided to avoid a 2nd vision call.
+  let desc = photoObservations
+  if (desc === undefined && imageUrl) desc = await describeImage(imageUrl, petName)
+  const photoNote = desc ? `\n\nPHOTO OBSERVATIONS (from a photo the owner attached):\n${desc}` : ''
 
   const parts: Part[] = [{ type: 'text', text: `${context}${photoNote}\n\nOWNER MESSAGE:\n${message}` }]
   if (flag.isEmergency) {

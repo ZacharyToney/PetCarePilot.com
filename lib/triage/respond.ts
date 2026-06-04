@@ -4,7 +4,7 @@ import { MODELS } from '@/lib/ai/gateway'
 import type { TriageResult } from './schema'
 import { detectEmergency } from './emergency-rules'
 import { retrieveContext } from '@/lib/memory/retrieve'
-import { runTriage } from './triage'
+import { runTriage, describeImage } from './triage'
 import { companionName } from '@/lib/companion'
 import { cleanProse } from '@/lib/text'
 
@@ -17,8 +17,9 @@ export type ChatMsg = { role: string; content: string }
 export type ChatTurn = { kind: 'chat'; reply: string } | { kind: 'triage'; result: TriageResult }
 
 // Decides whether the owner's latest message is a new/changed health concern (→ full
-// triage card) or conversational (→ a short, warm reply). Photos and deterministic
-// emergency phrases always escalate to a full assessment.
+// triage card) or conversational (→ a short, warm reply). A deterministic emergency
+// phrase always escalates. A photo is analyzed first, then routed on what's actually
+// visible (a healthy-looking pet with no concern stays conversational).
 export async function runChatTurn(args: {
   petId: string
   petName: string
@@ -28,11 +29,13 @@ export async function runChatTurn(args: {
 }): Promise<ChatTurn> {
   const { petId, petName, history, message, imageUrl } = args
 
-  if (detectEmergency(message).isEmergency || imageUrl) {
+  if (detectEmergency(message).isEmergency) {
     return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrl) }
   }
 
   const name = companionName(petId)
+  // Look at the photo (if any) before routing, so the decision reflects what's visible.
+  const photoObs = imageUrl ? await describeImage(imageUrl, petName) : null
   const { context } = await retrieveContext(petId, message)
   const convo = history
     .slice(-10)
@@ -42,16 +45,20 @@ export async function runChatTurn(args: {
   const system = `You are ${name}, ${petName}'s care companion, in an ongoing chat with the owner.
 
 Decide what their latest message needs:
-- mode "concern": they're raising a NEW or CHANGED health problem about ${petName} (a new symptom, something got worse, or a fresh health question that needs a real assessment). Leave reply empty.
-- mode "chat": anything conversational, like a greeting, a thank you, small talk, or a follow-up question about advice you already gave. Write a short, warm reply (one to three sentences).
+- mode "concern": they're raising a NEW or CHANGED health problem about ${petName} (a new symptom, something got worse, or a photo that actually shows something abnormal like a wound, rash, swelling, or limping). Leave reply empty.
+- mode "chat": anything conversational, like a greeting, a thank you, small talk, a follow-up question about advice you already gave, OR a photo of a healthy-looking pet with no described problem. Write a short, warm reply (one to three sentences).
+
+Base your decision on the CURRENT message and photo, not on past records. Do NOT assume a past issue is recurring unless the current message or photo shows it.
 
 For chat replies:
 - Talk like a real person texting a friend. Warm and brief. Mention ${petName} by name when it fits.
+- If a photo was attached and ${petName} looks healthy, say so warmly (mention what looks good) and invite them to point out anything specific they're worried about.
 - If they ask how you are, answer warmly and turn it back to ${petName}.
 - Never use em dashes or en dashes. No markdown. Never say "As an AI" or anything like it.
 - You still never diagnose or recommend specific medications or doses. For those, point them to their vet.`
 
-  const prompt = `${context}\n\nRECENT CONVERSATION:\n${convo || '(none yet)'}\n\nLATEST OWNER MESSAGE:\n${message}`
+  const photoBlock = photoObs ? `\n\nPHOTO OBSERVATIONS (from a photo the owner just attached):\n${photoObs}` : ''
+  const prompt = `${context}${photoBlock}\n\nRECENT CONVERSATION:\n${convo || '(none yet)'}\n\nLATEST OWNER MESSAGE:\n${message}`
 
   let routed: z.infer<typeof Router>
   try {
@@ -61,7 +68,8 @@ For chat replies:
   }
 
   if (routed.mode === 'concern') {
-    return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrl) }
+    // Reuse the photo description so we don't run vision twice.
+    return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrl, photoObs) }
   }
 
   const reply = cleanProse(routed.reply) || `I'm doing well, thanks for asking. How is ${petName} doing?`
