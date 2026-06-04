@@ -44,6 +44,54 @@ export type Database = {
         }
         Relationships: []
       }
+      lead_attribution: {
+        Row: {
+          created_at: string
+          email: string
+          fbc: string | null
+          fbclid: string | null
+          fbp: string | null
+          ga_client_id: string | null
+          landing_url: string | null
+          updated_at: string
+          utm_campaign: string | null
+          utm_content: string | null
+          utm_medium: string | null
+          utm_source: string | null
+          utm_term: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          fbc?: string | null
+          fbclid?: string | null
+          fbp?: string | null
+          ga_client_id?: string | null
+          landing_url?: string | null
+          updated_at?: string
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          fbc?: string | null
+          fbclid?: string | null
+          fbp?: string | null
+          ga_client_id?: string | null
+          landing_url?: string | null
+          updated_at?: string
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
+        }
+        Relationships: []
+      }
       health_events: {
         Row: {
           created_at: string
