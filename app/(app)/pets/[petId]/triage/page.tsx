@@ -7,6 +7,11 @@ export default async function TriagePage({ params }: { params: Promise<{ petId: 
   const { petId } = await params
   const supabase = await getSupabaseServer()
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  const userInitial = (user?.email?.[0] ?? 'U').toUpperCase()
+
   const { data: pet } = await supabase.from('pets').select('id,name').eq('id', petId).single()
   if (!pet) notFound()
 
@@ -22,5 +27,5 @@ export default async function TriagePage({ params }: { params: Promise<{ petId: 
     data: (m.data as TriageResult | null) ?? null,
   }))
 
-  return <TriageChat petId={pet.id} petName={pet.name} initialMessages={initial} />
+  return <TriageChat petId={pet.id} petName={pet.name} initialMessages={initial} userInitial={userInitial} />
 }
