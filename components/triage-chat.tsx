@@ -7,6 +7,7 @@ import { MedicalDisclaimer } from '@/components/medical-disclaimer'
 import { TriageResultCard } from '@/components/triage-result-card'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { track } from '@/lib/analytics'
+import { companionName } from '@/lib/companion'
 
 type Msg = { role: string; content: string; data?: TriageResult | null; imageUrl?: string }
 
@@ -41,11 +42,15 @@ export function TriageChat({
   const [error, setError] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [factIndex, setFactIndex] = useState(() => Math.floor(Date.now() / 1000) % FUN_FACTS.length)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const name = companionName(petId)
 
-  // Keep the newest message in view.
+  // Pin the scroll container to the newest message. Scroll the container itself
+  // (not scrollIntoView, which raced with renders and hid messages behind the composer).
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    const el = scrollRef.current
+    if (!el) return
+    requestAnimationFrame(() => requestAnimationFrame(() => (el.scrollTop = el.scrollHeight)))
   }, [history.length, loading, paywall, error])
 
   // Rotate a fun fact while the AI is thinking.
@@ -129,19 +134,22 @@ export function TriageChat({
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-9rem)] flex-col">
-      <div className="mb-4">
+    <div className="flex h-[calc(100dvh-8rem)] flex-col">
+      <div className="mb-3">
         <Link href={`/pets/${petId}`} className="text-sm hover:underline" style={{ color: '#8A8275' }}>
           ← {petName}
         </Link>
         <h1 className="font-display text-2xl">Ask about {petName}</h1>
+        <p className="text-xs" style={{ color: '#8A8275' }}>
+          with {name}, {petName}’s care companion
+        </p>
       </div>
 
-      <div className="flex-1 space-y-3">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {history.length === 0 && (
           <div className="rounded-2xl border border-dashed border-[#E7DECE] p-6 text-center text-sm" style={{ color: '#5C5448' }}>
-            Describe what’s going on with {petName} — symptoms, behavior, or a photo — and I’ll give you
-            clear, personalized guidance.
+            Tell {name} what’s going on with {petName}, like symptoms, behavior, or a photo, and you’ll get
+            clear, personal guidance.
           </div>
         )}
 
@@ -170,7 +178,7 @@ export function TriageChat({
         {loading && (
           <div className="rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-5 text-center">
             <div className="pcp-float mx-auto mb-2 text-3xl">🐾</div>
-            <p className="font-display text-lg text-[#15302B]">Checking on {petName}…</p>
+            <p className="font-display text-lg text-[#15302B]">{name} is checking on {petName}…</p>
             <p className="mx-auto mt-2 max-w-sm text-sm text-[#5C5448]">
               <span className="font-medium text-[#1F6F5C]">Did you know?</span> {FUN_FACTS[factIndex]}
             </p>
@@ -200,17 +208,16 @@ export function TriageChat({
         )}
 
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <div ref={bottomRef} />
       </div>
 
-      {/* Sticky composer — always reachable without scrolling to the end */}
-      <div className="sticky bottom-0 mt-3 space-y-2 pb-2 pt-3" style={{ background: '#FAF6EE' }}>
+      {/* Composer sits below the scroll area, always visible without scrolling */}
+      <div className="mt-3 space-y-2 border-t border-[#E7DECE] pb-1 pt-3" style={{ background: '#FAF6EE' }}>
         {history.length === 0 && !input && (
           <div className="flex flex-wrap gap-1.5">
             {QUICK_STARTS.map((q) => (
               <button
                 key={q}
-                onClick={() => setInput(`${petName} — ${q.toLowerCase()}: `)}
+                onClick={() => setInput(`${petName} has ${q.toLowerCase()}: `)}
                 className="rounded-full border border-[#E7DECE] bg-[#FFFDF8] px-3 py-1 text-xs"
                 style={{ color: '#5C5448' }}
               >

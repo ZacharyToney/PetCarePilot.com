@@ -1,8 +1,8 @@
 import type { TriageResult } from '@/lib/triage/schema'
 
 const SEVERITY: Record<TriageResult['severity'], { label: string; cls: string }> = {
-  emergency: { label: 'Emergency — go to a vet now', cls: 'bg-red-50 text-red-800 border-red-300' },
-  vet_soon: { label: 'See a vet soon (24–48h)', cls: 'bg-amber-50 text-amber-800 border-amber-300' },
+  emergency: { label: 'Emergency, go to a vet now', cls: 'bg-red-50 text-red-800 border-red-300' },
+  vet_soon: { label: 'See a vet soon (24 to 48h)', cls: 'bg-amber-50 text-amber-800 border-amber-300' },
   monitor: { label: 'Monitor at home', cls: 'bg-blue-50 text-blue-800 border-blue-300' },
   info: { label: 'General guidance', cls: 'bg-stone-50 text-stone-700 border-stone-300' },
 }
