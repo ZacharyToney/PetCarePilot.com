@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { Turnstile, turnstileEnabled, type TurnstileHandle } from '@/components/turnstile'
 import { LogoMark } from '@/components/logo-mark'
+import { track } from '@/lib/analytics'
 
 const INK = '#15302B'
 const TEAL = '#1F6F5C'
@@ -52,6 +53,8 @@ export default function LoginPage() {
       setToken(null)
     } else {
       setSent(true)
+      // Top-of-funnel signal for Meta: an email was submitted to sign in / sign up.
+      track('lead')
     }
   }
 

@@ -9,7 +9,12 @@ export async function POST(req: Request) {
   } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
 
-  const { interval } = (await req.json()) as { interval: BillingInterval }
+  const { interval, trialEventId, fbp, fbc } = (await req.json()) as {
+    interval: BillingInterval
+    trialEventId?: string
+    fbp?: string
+    fbc?: string
+  }
   const price = PRICES[interval]
   if (!price) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
 
@@ -30,16 +35,26 @@ export async function POST(req: Request) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  // Carry the conversion context through Stripe so the webhook can emit accurate CAPI
+  // events (StartTrial/Subscribe) with a shared event_id + fbp/fbc for match quality.
+  const metadata: Record<string, string> = { user_id: user.id, plan: 'pro', interval }
+  if (trialEventId) metadata.trial_event_id = trialEventId
+  if (fbp) metadata.fbp = fbp
+  if (fbc) metadata.fbc = fbc
+
+  const successParams = new URLSearchParams({ upgraded: '1', iv: interval })
+  if (trialEventId) successParams.set('ev', trialEventId)
+
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     customer: customerId,
     line_items: [{ price, quantity: 1 }],
-    success_url: `${appUrl}/dashboard?upgraded=1`,
+    success_url: `${appUrl}/dashboard?${successParams.toString()}`,
     cancel_url: `${appUrl}/billing`,
-    metadata: { user_id: user.id, plan: 'pro' },
+    metadata,
     subscription_data: {
       trial_period_days: 7,
-      metadata: { user_id: user.id, plan: 'pro' },
+      metadata,
     },
   })
 
