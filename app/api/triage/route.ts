@@ -17,10 +17,12 @@ export async function POST(req: Request) {
     message?: string
     imageUrl?: string
   }
-  if (!petId || !message) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+  const text = (message ?? '').trim()
+  // A message OR a photo is required (a photo on its own is fine).
+  if (!petId || (!text && !imageUrl)) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
 
   // Input validation
-  if (message.length > 4000) return NextResponse.json({ error: 'too_long' }, { status: 413 })
+  if (text.length > 4000) return NextResponse.json({ error: 'too_long' }, { status: 413 })
   if (imageUrl && !/^https:\/\//.test(imageUrl)) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   }
@@ -56,9 +58,11 @@ export async function POST(req: Request) {
   }
 
   // Content moderation (server-authoritative; fails open on API errors so anxious owners aren't blocked).
-  const textCheck = await moderateText(message)
-  if (!textCheck.ok) {
-    return NextResponse.json({ error: 'flagged', reasons: textCheck.reasons }, { status: 422 })
+  if (text) {
+    const textCheck = await moderateText(text)
+    if (!textCheck.ok) {
+      return NextResponse.json({ error: 'flagged', reasons: textCheck.reasons }, { status: 422 })
+    }
   }
   if (imageUrl) {
     const imageCheck = await moderateImage(imageUrl)
@@ -78,11 +82,14 @@ export async function POST(req: Request) {
 
   await supabase
     .from('triage_messages')
-    .insert({ pet_id: petId, role: 'user', content: message, image_url: imageUrl ?? null })
+    .insert({ pet_id: petId, role: 'user', content: text || '📷 Photo', image_url: imageUrl ?? null })
+
+  // With a photo and no words, give the model a prompt so it assesses the image.
+  const effectiveMessage = text || `Please take a look at this photo of ${pet.name}.`
 
   let turn
   try {
-    turn = await runChatTurn({ petId, petName: pet.name, history, message, imageUrl })
+    turn = await runChatTurn({ petId, petName: pet.name, history, message: effectiveMessage, imageUrl })
   } catch (err) {
     console.error('[api/triage] runChatTurn failed:', err)
     return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 })

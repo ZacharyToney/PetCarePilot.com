@@ -26,14 +26,28 @@ const FUN_FACTS = [
   'Most dogs can learn 165+ words, signs, and signals.',
 ]
 
+function Avatar({ label, bg }: { label: string; bg: string }) {
+  return (
+    <span
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
+      style={{ background: bg }}
+      aria-hidden
+    >
+      {label.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
 export function TriageChat({
   petId,
   petName,
   initialMessages,
+  userInitial = 'You',
 }: {
   petId: string
   petName: string
   initialMessages: Msg[]
+  userInitial?: string
 }) {
   const [history, setHistory] = useState<Msg[]>(initialMessages)
   const [input, setInput] = useState('')
@@ -77,7 +91,7 @@ export function TriageChat({
 
   async function ask() {
     const message = input.trim()
-    if (!message) return
+    if (!message && !file) return
     setLoading(true)
     setError(null)
     setPaywall(false)
@@ -161,22 +175,31 @@ export function TriageChat({
 
         {history.map((m, i) =>
           m.role === 'user' ? (
-            <div
-              key={i}
-              className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm px-3 py-2 text-sm text-white"
-              style={{ background: '#1F6F5C' }}
-            >
-              {m.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.imageUrl} alt="" className="mb-1 max-h-44 w-full rounded-lg object-cover" />
-              )}
-              <span>{m.content}</span>
+            <div key={i} className="flex items-start justify-end gap-2">
+              <div
+                className="max-w-[80%] rounded-2xl rounded-tr-sm px-3 py-2 text-sm text-white"
+                style={{ background: '#1F6F5C' }}
+              >
+                {m.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.imageUrl} alt="" className="mb-1 max-h-44 w-full rounded-lg object-cover" />
+                )}
+                {m.content && <span>{m.content}</span>}
+              </div>
+              <Avatar label={userInitial} bg="#D9853B" />
             </div>
-          ) : m.data ? (
-            <TriageResultCard key={i} result={m.data} />
           ) : (
-            <div key={i} className="rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-3 text-sm">
-              {m.content}
+            <div key={i} className="flex items-start gap-2">
+              <Avatar label={name} bg="#1F6F5C" />
+              <div className="min-w-0 flex-1">
+                {m.data ? (
+                  <TriageResultCard result={m.data} />
+                ) : (
+                  <div className="rounded-2xl rounded-tl-sm border border-[#E7DECE] bg-[#FFFDF8] p-3 text-sm">
+                    {m.content}
+                  </div>
+                )}
+              </div>
             </div>
           ),
         )}
@@ -261,7 +284,7 @@ export function TriageChat({
             className="ml-auto rounded-full px-6 py-2 font-medium text-white disabled:opacity-50"
             style={{ background: '#1F6F5C' }}
             onClick={ask}
-            disabled={loading || !input.trim()}
+            disabled={loading || (!input.trim() && !file)}
           >
             {loading ? 'Thinking…' : 'Ask'}
           </button>
