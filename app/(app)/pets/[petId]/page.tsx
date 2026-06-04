@@ -4,11 +4,27 @@ import { getSupabaseServer } from '@/lib/supabase/server'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
 import { PetMeds } from '@/components/pet-meds'
 
-const SEVERITY_BADGE: Record<string, string> = {
-  emergency: 'bg-red-100 text-red-800',
-  vet_soon: 'bg-amber-100 text-amber-800',
-  monitor: 'bg-blue-100 text-blue-800',
-  info: 'bg-gray-100 text-gray-700',
+const SPECIES_EMOJI: Record<string, string> = {
+  dog: '🐶',
+  cat: '🐱',
+  bird: '🐦',
+  rabbit: '🐰',
+  reptile: '🦎',
+  other: '🐾',
+}
+
+const SEVERITY_DOT: Record<string, string> = {
+  emergency: '#dc2626',
+  vet_soon: '#d97706',
+  monitor: '#2563eb',
+  info: '#9ca3af',
+}
+
+function ageLabel(birthdate: string | null): string | null {
+  if (!birthdate) return null
+  const years = (Date.now() - new Date(birthdate).getTime()) / (365.25 * 86_400_000)
+  if (years < 0) return null
+  return years < 1 ? `${Math.max(1, Math.round(years * 12))} mo` : `${years.toFixed(years < 10 ? 1 : 0)} yr`
 }
 
 export default async function PetPage({ params }: { params: Promise<{ petId: string }> }) {
@@ -34,26 +50,64 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
       .order('next_due_at', { ascending: true, nullsFirst: false }),
   ])
 
+  const checks = (events ?? []).filter((e) => e.type === 'triage').length
+  const lastChecked = events?.[0]?.occurred_at
+  const chips = [
+    ageLabel(pet.birthdate),
+    pet.weight_kg ? `${pet.weight_kg} kg` : null,
+    pet.sex ? `${pet.sex}${pet.neutered ? ' · fixed' : ''}` : null,
+    ...(pet.known_conditions ?? []),
+  ].filter(Boolean) as string[]
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{pet.name}</h1>
-          <p className="text-sm text-muted-foreground">{pet.breed ?? pet.species}</p>
+      {/* Header */}
+      <div className="rounded-3xl border border-[#E7DECE] bg-[#FFFDF8] p-5">
+        <div className="flex items-start gap-4">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1E7D6] text-4xl">
+            {SPECIES_EMOJI[pet.species] ?? '🐾'}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-3xl tracking-tight">{pet.name}</h1>
+            <p className="text-sm" style={{ color: '#8A8275' }}>
+              {pet.breed ?? pet.species}
+            </p>
+            {chips.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {chips.map((c, i) => (
+                  <span
+                    key={i}
+                    className="rounded-full bg-[#F1E7D6] px-2.5 py-0.5 text-xs"
+                    style={{ color: '#5C5448' }}
+                  >
+                    {c}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <Link
-          href={`/pets/${pet.id}/triage`}
-          className="rounded-full px-4 py-2 text-sm font-medium text-white"
-          style={{ background: '#1F6F5C' }}
-        >
-          Ask about {pet.name}
-        </Link>
+        <div className="mt-4 flex items-center justify-between">
+          <p className="text-xs" style={{ color: '#8A8275' }}>
+            {checks > 0 ? `${checks} check${checks > 1 ? 's' : ''}` : 'No checks yet'}
+            {lastChecked ? ` · last ${new Date(lastChecked).toLocaleDateString()}` : ''}
+          </p>
+          <Link
+            href={`/pets/${pet.id}/triage`}
+            className="rounded-full px-5 py-2.5 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
+            style={{ background: '#1F6F5C' }}
+          >
+            Ask about {pet.name}
+          </Link>
+        </div>
       </div>
 
       {summary?.summary && (
-        <section className="rounded-lg border bg-muted/40 p-4">
-          <h2 className="mb-1 text-sm font-medium">Health summary</h2>
-          <p className="text-sm text-muted-foreground">{summary.summary}</p>
+        <section className="rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-4">
+          <h2 className="mb-1 text-sm font-medium">📋 Health summary</h2>
+          <p className="text-sm" style={{ color: '#5C5448' }}>
+            {summary.summary}
+          </p>
         </section>
       )}
 
@@ -62,29 +116,31 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
         {events?.length ? (
           <ul className="space-y-2">
             {events.map((e) => (
-              <li key={e.id} className="flex items-start gap-3 rounded-lg border p-3">
-                {e.severity && (
-                  <span
-                    className={`mt-0.5 rounded px-2 py-0.5 text-xs font-medium ${
-                      SEVERITY_BADGE[e.severity] ?? ''
-                    }`}
-                  >
-                    {e.severity.replace('_', ' ')}
-                  </span>
-                )}
-                <div>
+              <li
+                key={e.id}
+                className="flex items-start gap-3 rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-3"
+              >
+                <span
+                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: e.severity ? SEVERITY_DOT[e.severity] : '#d6cdbd' }}
+                />
+                <div className="min-w-0">
                   <p className="text-sm">{e.summary}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(e.occurred_at).toLocaleDateString()} · {e.type}
+                  <p className="text-xs" style={{ color: '#8A8275' }}>
+                    {new Date(e.occurred_at).toLocaleDateString()} ·{' '}
+                    {e.severity ? e.severity.replace('_', ' ') : e.type}
                   </p>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <div
+            className="rounded-2xl border border-dashed border-[#E7DECE] p-6 text-center text-sm"
+            style={{ color: '#5C5448' }}
+          >
             No history yet — ask your first question to start {pet.name}’s record.
-          </p>
+          </div>
         )}
       </section>
 
