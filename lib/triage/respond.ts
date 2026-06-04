@@ -4,7 +4,7 @@ import { MODELS } from '@/lib/ai/gateway'
 import type { TriageResult } from './schema'
 import { detectEmergency } from './emergency-rules'
 import { retrieveContext } from '@/lib/memory/retrieve'
-import { runTriage, describeImage } from './triage'
+import { runTriage, describeImages } from './triage'
 import { companionName } from '@/lib/companion'
 import { cleanProse } from '@/lib/text'
 
@@ -25,17 +25,18 @@ export async function runChatTurn(args: {
   petName: string
   history: ChatMsg[]
   message: string
-  imageUrl?: string
+  imageUrls?: string[]
 }): Promise<ChatTurn> {
-  const { petId, petName, history, message, imageUrl } = args
+  const { petId, petName, history, message } = args
+  const imageUrls = args.imageUrls ?? []
 
   if (detectEmergency(message).isEmergency) {
-    return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrl) }
+    return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrls) }
   }
 
   const name = companionName(petId)
-  // Look at the photo (if any) before routing, so the decision reflects what's visible.
-  const photoObs = imageUrl ? await describeImage(imageUrl, petName) : null
+  // Look at the photos (if any) before routing, so the decision reflects what's visible.
+  const photoObs = imageUrls.length ? await describeImages(imageUrls, petName) : null
   const { context } = await retrieveContext(petId, message)
   const convo = history
     .slice(-10)
@@ -59,8 +60,8 @@ For chat replies:
 
   let photoBlock = ''
   if (photoObs) {
-    photoBlock = `\n\nPHOTO OBSERVATIONS (from a photo the owner just attached):\n${photoObs}`
-  } else if (imageUrl) {
+    photoBlock = `\n\nPHOTO OBSERVATIONS (from photos the owner just attached):\n${photoObs}`
+  } else if (imageUrls.length) {
     // A photo was attached but we couldn't read it — tell the model so it responds sensibly.
     photoBlock = `\n\nNOTE: the owner attached a photo but it could not be opened. Choose mode "chat" and warmly ask them to try uploading it again (a clear JPEG or PNG works best). Do not pretend you can see it.`
   }
@@ -75,7 +76,7 @@ For chat replies:
 
   if (routed.mode === 'concern') {
     // Reuse the photo description so we don't run vision twice.
-    return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrl, photoObs) }
+    return { kind: 'triage', result: await runTriage(petId, petName, message, imageUrls, photoObs) }
   }
 
   const reply = cleanProse(routed.reply) || `I'm doing well, thanks for asking. How is ${petName} doing?`

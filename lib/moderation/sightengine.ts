@@ -10,6 +10,9 @@ function creds() {
 export interface ModerationResult {
   ok: boolean
   reasons: string[]
+  // True when the moderation service couldn't be reached/parsed — the caller should
+  // block the request and show a "temporarily unavailable" message (fail closed).
+  unavailable?: boolean
 }
 
 function num(x: unknown): number {
@@ -41,10 +44,10 @@ export async function moderateText(text: string): Promise<ModerationResult> {
     const body = new URLSearchParams({ text, lang: 'en', mode: 'ml', models: 'general,self-harm', ...creds() })
     const r = await fetch(`${API}/text/check.json`, { method: 'POST', body })
     const j = (await r.json()) as { status?: string }
-    if (j?.status !== 'success') return { ok: true, reasons: [] } // fail-open
+    if (j?.status !== 'success') return { ok: false, reasons: [], unavailable: true }
     return classifyText(j)
   } catch {
-    return { ok: true, reasons: [] } // fail-open: never block users if moderation is down
+    return { ok: false, reasons: [], unavailable: true }
   }
 }
 
@@ -84,9 +87,9 @@ export async function moderateImage(url: string): Promise<ModerationResult> {
     })
     const r = await fetch(`${API}/check.json?${p}`)
     const j = (await r.json()) as { status?: string }
-    if (j?.status !== 'success') return { ok: true, reasons: [] } // fail-open
+    if (j?.status !== 'success') return { ok: false, reasons: [], unavailable: true }
     return classifyImage(j)
   } catch {
-    return { ok: true, reasons: [] }
+    return { ok: false, reasons: [], unavailable: true }
   }
 }
