@@ -12,18 +12,20 @@ export async function POST(req: Request) {
   } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
 
-  const { petId, message, imageUrl } = (await req.json()) as {
+  const { petId, message, imagePaths } = (await req.json()) as {
     petId?: string
     message?: string
-    imageUrl?: string
+    imagePaths?: string[]
   }
   const text = (message ?? '').trim()
-  // A message OR a photo is required (a photo on its own is fine).
-  if (!petId || (!text && !imageUrl)) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
-
-  // Input validation
+  const paths = (Array.isArray(imagePaths) ? imagePaths : []).slice(0, 4)
+  // A message OR at least one photo is required (a photo on its own is fine).
+  if (!petId || (!text && paths.length === 0)) {
+    return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+  }
   if (text.length > 4000) return NextResponse.json({ error: 'too_long' }, { status: 413 })
-  if (imageUrl && !/^https:\/\//.test(imageUrl)) {
+  // Photos must be this user's own uploads (guards against path traversal / other users' files).
+  if (paths.some((p) => typeof p !== 'string' || !p.startsWith(`${user.id}/`))) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   }
 
@@ -57,17 +59,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'paywall', reason: decision.reason }, { status: 402 })
   }
 
-  // Content moderation (server-authoritative; fails open on API errors so anxious owners aren't blocked).
+  // Sign the user's uploaded photos server-side (don't trust client URLs) for moderation + vision.
+  let imageUrls: string[] = []
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from('pet-photos').createSignedUrls(paths, 3600)
+    imageUrls = (signed ?? []).map((s) => s.signedUrl).filter((u): u is string => !!u)
+  }
+
+  // Content moderation (server-authoritative). Fails CLOSED: if the moderation service is
+  // unreachable we block with a 503 so nothing is ever processed unmoderated.
   if (text) {
     const textCheck = await moderateText(text)
+    if (textCheck.unavailable) {
+      return NextResponse.json({ error: 'moderation_unavailable' }, { status: 503 })
+    }
     if (!textCheck.ok) {
       return NextResponse.json({ error: 'flagged', reasons: textCheck.reasons }, { status: 422 })
     }
   }
-  if (imageUrl) {
-    const imageCheck = await moderateImage(imageUrl)
-    if (!imageCheck.ok) {
-      return NextResponse.json({ error: 'flagged', reasons: imageCheck.reasons }, { status: 422 })
+  if (imageUrls.length) {
+    const checks = await Promise.all(imageUrls.map((u) => moderateImage(u)))
+    if (checks.some((c) => c.unavailable)) {
+      return NextResponse.json({ error: 'moderation_unavailable' }, { status: 503 })
+    }
+    const flagged = checks.find((c) => !c.ok)
+    if (flagged) {
+      return NextResponse.json({ error: 'flagged', reasons: flagged.reasons }, { status: 422 })
     }
   }
 
@@ -82,14 +99,15 @@ export async function POST(req: Request) {
 
   await supabase
     .from('triage_messages')
-    .insert({ pet_id: petId, role: 'user', content: text || '📷 Photo', image_url: imageUrl ?? null })
+    .insert({ pet_id: petId, role: 'user', content: text || '📷 Photo', image_paths: paths.length ? paths : null })
 
-  // With a photo and no words, give the model a prompt so it assesses the image.
-  const effectiveMessage = text || `Please take a look at this photo of ${pet.name}.`
+  // With photos and no words, give the model a prompt so it assesses the image(s).
+  const effectiveMessage =
+    text || `Please take a look at ${paths.length > 1 ? 'these photos' : 'this photo'} of ${pet.name}.`
 
   let turn
   try {
-    turn = await runChatTurn({ petId, petName: pet.name, history, message: effectiveMessage, imageUrl })
+    turn = await runChatTurn({ petId, petName: pet.name, history, message: effectiveMessage, imageUrls })
   } catch (err) {
     console.error('[api/triage] runChatTurn failed:', err)
     return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 })

@@ -9,8 +9,16 @@ import { supabaseBrowser } from '@/lib/supabase/client'
 import { track } from '@/lib/analytics'
 import { companionName } from '@/lib/companion'
 
-type Msg = { role: string; content: string; data?: TriageResult | null; imageUrl?: string }
+type Msg = {
+  role: string
+  content: string
+  data?: TriageResult | null
+  imageUrls?: string[]
+  createdAt?: string
+}
+type Pick = { file: File; url: string }
 
+const MAX_PHOTOS = 4
 const QUICK_STARTS = ['Limping', 'Not eating', 'Vomiting', 'Lethargic', 'Skin or rash', 'Diarrhea']
 
 const FUN_FACTS = [
@@ -72,15 +80,29 @@ function Avatar({ label, bg }: { label: string; bg: string }) {
   )
 }
 
+function Photos({ urls }: { urls: string[] }) {
+  if (!urls.length) return null
+  return (
+    <div className={`mb-1 grid gap-1 ${urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {urls.map((u, j) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={j} src={u} alt="" loading="lazy" className="max-h-44 w-full rounded-lg object-cover" />
+      ))}
+    </div>
+  )
+}
+
 export function TriageChat({
   petId,
   petName,
   initialMessages,
+  hasMoreInitial = false,
   userInitial = 'You',
 }: {
   petId: string
   petName: string
   initialMessages: Msg[]
+  hasMoreInitial?: boolean
   userInitial?: string
 }) {
   const [history, setHistory] = useState<Msg[]>(initialMessages)
@@ -88,14 +110,17 @@ export function TriageChat({
   const [loading, setLoading] = useState(false)
   const [paywall, setPaywall] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<Pick[]>([])
+  const [hasMore, setHasMore] = useState(hasMoreInitial)
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const [factIndex, setFactIndex] = useState(() => Math.floor(Date.now() / 1000) % FUN_FACTS.length)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const stickBottom = useRef(true)
   const name = companionName(petId)
 
-  // Pin the scroll container to the newest message. Scroll the container itself
-  // (not scrollIntoView, which raced with renders and hid messages behind the composer).
+  // Pin to the newest message on send/receive, but NOT when prepending older history.
   useEffect(() => {
+    if (!stickBottom.current) return
     const el = scrollRef.current
     if (!el) return
     requestAnimationFrame(() => requestAnimationFrame(() => (el.scrollTop = el.scrollHeight)))
@@ -108,55 +133,105 @@ export function TriageChat({
     return () => clearInterval(id)
   }, [loading])
 
-  async function uploadPhoto(): Promise<string | undefined> {
-    if (!file) return undefined
+  async function loadOlder() {
+    const el = scrollRef.current
+    const oldest = history[0]?.createdAt
+    if (!el || !oldest || loadingOlder || !hasMore) return
+    setLoadingOlder(true)
+    stickBottom.current = false
+    try {
+      const res = await fetch(`/api/triage/messages?petId=${petId}&before=${encodeURIComponent(oldest)}`)
+      if (!res.ok) return
+      const json = (await res.json()) as { messages: Msg[]; hasMore: boolean }
+      const prevHeight = el.scrollHeight
+      const prevTop = el.scrollTop
+      setHistory((h) => [...json.messages, ...h])
+      setHasMore(json.hasMore)
+      requestAnimationFrame(() => {
+        el.scrollTop = prevTop + (el.scrollHeight - prevHeight)
+      })
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
+
+  function onScroll() {
+    const el = scrollRef.current
+    if (el && el.scrollTop < 80) loadOlder()
+  }
+
+  function addFiles(list: FileList | null) {
+    if (!list) return
+    setFiles((f) => {
+      const room = MAX_PHOTOS - f.length
+      const picks = Array.from(list)
+        .slice(0, Math.max(0, room))
+        .map((file) => ({ file, url: URL.createObjectURL(file) }))
+      return [...f, ...picks]
+    })
+  }
+  function removeFile(i: number) {
+    setFiles((f) => {
+      URL.revokeObjectURL(f[i].url)
+      return f.filter((_, idx) => idx !== i)
+    })
+  }
+
+  async function uploadPhotos(): Promise<{ paths: string[]; previews: string[] }> {
+    if (!files.length) return { paths: [], previews: [] }
     const sb = supabaseBrowser()
     const {
       data: { user },
     } = await sb.auth.getUser()
-    if (!user) return undefined
-    // Normalize to JPEG (models reject AVIF/HEIC) + downscale before upload.
-    const jpeg = await toJpeg(file)
-    const path = `${user.id}/${petId}/${crypto.randomUUID()}.jpg`
-    const { error: upErr } = await sb.storage
-      .from('pet-photos')
-      .upload(path, jpeg, { contentType: 'image/jpeg' })
-    if (upErr) throw upErr
-    const { data: signed } = await sb.storage.from('pet-photos').createSignedUrl(path, 600)
-    return signed?.signedUrl
+    if (!user) return { paths: [], previews: [] }
+    const paths: string[] = []
+    for (const { file } of files) {
+      const jpeg = await toJpeg(file)
+      const path = `${user.id}/${petId}/${crypto.randomUUID()}.jpg`
+      const { error: upErr } = await sb.storage
+        .from('pet-photos')
+        .upload(path, jpeg, { contentType: 'image/jpeg' })
+      if (upErr) throw upErr
+      paths.push(path)
+    }
+    return { paths, previews: files.map((f) => f.url) }
   }
 
   async function ask() {
     const message = input.trim()
-    if (!message && !file) return
+    if (!message && files.length === 0) return
     setLoading(true)
     setError(null)
     setPaywall(false)
 
-    let imageUrl: string | undefined
+    let uploaded: { paths: string[]; previews: string[] }
     try {
-      imageUrl = await uploadPhoto()
+      uploaded = await uploadPhotos()
     } catch {
       setLoading(false)
       setError('Photo upload failed. Try a different image or ask without one.')
       return
     }
 
-    const localPreview = file ? URL.createObjectURL(file) : undefined
-    setHistory((h) => [...h, { role: 'user', content: message, imageUrl: localPreview }])
+    stickBottom.current = true
+    setHistory((h) => [...h, { role: 'user', content: message, imageUrls: uploaded.previews }])
     setInput('')
 
     const res = await fetch('/api/triage', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ petId, message, imageUrl }),
+      body: JSON.stringify({ petId, message, imagePaths: uploaded.paths }),
     })
     setLoading(false)
-    setFile(null)
+    setFiles([])
 
     if (res.status === 402) {
       setPaywall(true)
       track('paywall_shown')
+      return
+    }
+    if (res.status === 503) {
+      setError('Our safety check is briefly unavailable. Please try again in a moment.')
       return
     }
     if (res.status === 422) {
@@ -182,6 +257,7 @@ export function TriageChat({
     const data = (await res.json()) as
       | { kind: 'chat'; reply: string }
       | { kind: 'triage'; result: TriageResult }
+    stickBottom.current = true
     if (data.kind === 'chat') {
       setHistory((h) => [...h, { role: 'assistant', content: data.reply, data: null }])
     } else {
@@ -202,7 +278,13 @@ export function TriageChat({
         </p>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+        {loadingOlder && (
+          <p className="py-1 text-center text-xs" style={{ color: '#8A8275' }}>
+            Loading earlier messages…
+          </p>
+        )}
+
         {history.length === 0 && (
           <div className="rounded-2xl border border-dashed border-[#E7DECE] p-6 text-center text-sm" style={{ color: '#5C5448' }}>
             Tell {name} what’s going on with {petName}, like symptoms, behavior, or a photo, and you’ll get
@@ -217,10 +299,7 @@ export function TriageChat({
                 className="max-w-[80%] rounded-2xl rounded-tr-sm px-3 py-2 text-sm text-white"
                 style={{ background: '#1F6F5C' }}
               >
-                {m.imageUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.imageUrl} alt="" className="mb-1 max-h-44 w-full rounded-lg object-cover" />
-                )}
+                {m.imageUrls && m.imageUrls.length > 0 && <Photos urls={m.imageUrls} />}
                 {m.content && <span>{m.content}</span>}
               </div>
               <Avatar label={userInitial} bg="#D9853B" />
@@ -292,6 +371,25 @@ export function TriageChat({
             ))}
           </div>
         )}
+
+        {files.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {files.map((f, i) => (
+              <div key={i} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={f.url} alt="" className="h-14 w-14 rounded-lg object-cover" />
+                <button
+                  onClick={() => removeFile(i)}
+                  aria-label="Remove photo"
+                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <textarea
           className="w-full rounded-xl border border-[#E7DECE] bg-[#FFFDF8] p-3 text-sm"
           rows={2}
@@ -303,25 +401,27 @@ export function TriageChat({
           }}
         />
         <div className="flex items-center gap-2">
-          <label className="cursor-pointer rounded-full border border-[#E7DECE] bg-[#FFFDF8] px-3 py-2 text-sm">
-            {file ? 'Photo ✓' : '📷 Photo'}
+          <label
+            className={`cursor-pointer rounded-full border border-[#E7DECE] bg-[#FFFDF8] px-3 py-2 text-sm ${files.length >= MAX_PHOTOS ? 'opacity-50' : ''}`}
+          >
+            {files.length ? `📷 ${files.length}/${MAX_PHOTOS}` : '📷 Photo'}
             <input
               type="file"
               accept="image/*"
+              multiple
+              disabled={files.length >= MAX_PHOTOS}
               className="hidden"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                addFiles(e.target.files)
+                e.target.value = ''
+              }}
             />
           </label>
-          {file && (
-            <button onClick={() => setFile(null)} className="text-xs underline" style={{ color: '#8A8275' }}>
-              remove
-            </button>
-          )}
           <button
             className="ml-auto rounded-full px-6 py-2 font-medium text-white disabled:opacity-50"
             style={{ background: '#1F6F5C' }}
             onClick={ask}
-            disabled={loading || (!input.trim() && !file)}
+            disabled={loading || (!input.trim() && files.length === 0)}
           >
             {loading ? 'Thinking…' : 'Ask'}
           </button>

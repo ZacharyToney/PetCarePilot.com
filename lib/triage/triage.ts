@@ -8,14 +8,12 @@ import { refreshPetSummary } from '@/lib/memory/summarize'
 import { companionName } from '@/lib/companion'
 import { cleanProse } from '@/lib/text'
 
-// Describe an attached photo as plain text. We fetch the bytes ourselves and send
-// them inline (base64), so we never rely on the gateway fetching a Supabase signed
-// URL, and we keep the structured triage call text-only (vision + structured output
-// together was failing through the gateway). Returns null on any failure (degrade
-// gracefully to a text-only triage).
-export async function describeImage(imageUrl: string, petName: string): Promise<string | null> {
+// Fetch one image's bytes for inline use. We fetch ourselves (not via the gateway,
+// which failed on Supabase URLs) and only accept model-supported types.
+type ImagePart = { type: 'image'; image: Uint8Array; mediaType: string }
+async function fetchImagePart(url: string): Promise<ImagePart | null> {
   try {
-    const res = await fetch(imageUrl)
+    const res = await fetch(url)
     if (!res.ok) return null
     const ct = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || ''
     // Vision models only accept these. AVIF/HEIC, error pages, etc. are skipped
@@ -25,8 +23,24 @@ export async function describeImage(imageUrl: string, petName: string): Promise<
       console.error('[triage] skipping unsupported image type:', ct || '(none)')
       return null
     }
-    const mediaType = ct
-    const bytes = new Uint8Array(await res.arrayBuffer())
+    return { type: 'image', image: new Uint8Array(await res.arrayBuffer()), mediaType: ct }
+  } catch (err) {
+    const e = err as { name?: string; message?: string }
+    console.error(`[triage] image fetch failed: ${e?.name ?? ''} ${e?.message ?? err}`)
+    return null
+  }
+}
+
+// Describe up to a few attached photos as plain text. Inline bytes keep the structured
+// triage call text-only (vision + structured output together failed through the gateway).
+// Returns null on any failure (degrade gracefully to a text-only triage).
+export async function describeImages(imageUrls: string[], petName: string): Promise<string | null> {
+  const parts = (await Promise.all(imageUrls.slice(0, 4).map(fetchImagePart))).filter(
+    (p): p is ImagePart => p !== null,
+  )
+  if (!parts.length) return null
+  try {
+    const noun = parts.length > 1 ? 'these photos' : 'this photo'
     const { text } = await generateText({
       model: MODELS.triage,
       messages: [
@@ -35,9 +49,9 @@ export async function describeImage(imageUrl: string, petName: string): Promise<
           content: [
             {
               type: 'text',
-              text: `Describe what you can see in this photo of ${petName} that could matter for a pet health check. Note anything visible such as skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge. Be factual and brief. If nothing health-relevant is visible, say so.`,
+              text: `Describe what you can see in ${noun} of ${petName} that could matter for a pet health check. Note anything visible such as skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge. Be factual and brief. If nothing health-relevant is visible, say so.`,
             },
-            { type: 'image', image: bytes, mediaType },
+            ...parts,
           ],
         },
       ],
@@ -74,7 +88,7 @@ export async function runTriage(
   petId: string,
   petName: string,
   message: string,
-  imageUrl?: string,
+  imageUrls?: string[],
   photoObservations?: string | null,
 ): Promise<TriageResult> {
   const SYSTEM = buildSystem(companionName(petId), petName)
@@ -84,8 +98,8 @@ export async function runTriage(
   // Vision runs as a separate text-describe step; the structured call stays text-only.
   // Reuse a precomputed description (from the router) if provided to avoid a 2nd vision call.
   let desc = photoObservations
-  if (desc === undefined && imageUrl) desc = await describeImage(imageUrl, petName)
-  const photoNote = desc ? `\n\nPHOTO OBSERVATIONS (from a photo the owner attached):\n${desc}` : ''
+  if (desc === undefined && imageUrls && imageUrls.length) desc = await describeImages(imageUrls, petName)
+  const photoNote = desc ? `\n\nPHOTO OBSERVATIONS (from photos the owner attached):\n${desc}` : ''
 
   const parts: Part[] = [{ type: 'text', text: `${context}${photoNote}\n\nOWNER MESSAGE:\n${message}` }]
   if (flag.isEmergency) {
@@ -128,7 +142,7 @@ export async function runTriage(
     summary: result.headline,
     severity: result.severity,
     // Store the full result so the per-check detail page can render it.
-    payload: { message, imageUrl: imageUrl ?? null, result },
+    payload: { message, imageUrls: imageUrls ?? [], result },
     memoryNote: result.memoryNote,
   })
   await refreshPetSummary(petId)
