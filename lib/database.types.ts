@@ -278,6 +278,7 @@ export type Database = {
           created_at: string
           data: Json | null
           id: string
+          image_paths: string[] | null
           image_url: string | null
           pet_id: string
           role: string
@@ -287,6 +288,7 @@ export type Database = {
           created_at?: string
           data?: Json | null
           id?: string
+          image_paths?: string[] | null
           image_url?: string | null
           pet_id: string
           role: string
@@ -296,6 +298,7 @@ export type Database = {
           created_at?: string
           data?: Json | null
           id?: string
+          image_paths?: string[] | null
           image_url?: string | null
           pet_id?: string
           role?: string
