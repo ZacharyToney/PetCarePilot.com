@@ -15,16 +15,14 @@ describe('TriageResult schema', () => {
     expect(ok.success).toBe(true)
   })
 
-  it('defaults the optional list fields to empty arrays', () => {
-    const parsed = TriageResult.parse({
+  it('requires the list fields (no silent defaults — keeps OpenAI strict mode happy)', () => {
+    const r = TriageResult.safeParse({
       severity: 'info',
       headline: 'General guidance',
       reasoning: 'No specific concern.',
       memoryNote: 'Owner asked a general question.',
     })
-    expect(parsed.homeCare).toEqual([])
-    expect(parsed.watchFor).toEqual([])
-    expect(parsed.vetQuestions).toEqual([])
+    expect(r.success).toBe(false)
   })
 
   it('rejects an invalid severity', () => {
