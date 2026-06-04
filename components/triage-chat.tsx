@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { TriageResult } from '@/lib/triage/schema'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
@@ -80,13 +80,13 @@ function Avatar({ label, bg }: { label: string; bg: string }) {
   )
 }
 
-function Photos({ urls }: { urls: string[] }) {
+function Photos({ urls, onImgLoad }: { urls: string[]; onImgLoad?: () => void }) {
   if (!urls.length) return null
   return (
     <div className={`mb-1 grid gap-1 ${urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
       {urls.map((u, j) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={j} src={u} alt="" loading="lazy" className="max-h-44 w-full rounded-lg object-cover" />
+        <img key={j} src={u} alt="" loading="lazy" onLoad={onImgLoad} className="max-h-44 w-full rounded-lg object-cover" />
       ))}
     </div>
   )
@@ -116,7 +116,28 @@ export function TriageChat({
   const [factIndex, setFactIndex] = useState(() => Math.floor(Date.now() / 1000) % FUN_FACTS.length)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickBottom = useRef(true)
+  const didInitialScroll = useRef(false)
   const name = companionName(petId)
+
+  function scrollToBottom() {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }
+
+  // Land on the newest message when the chat first opens with history. On mobile the
+  // 100dvh container + Safari toolbar + not-yet-loaded photos settle AFTER first paint,
+  // so re-assert a couple of times (and again as history images load — see onLoad below).
+  useLayoutEffect(() => {
+    if (didInitialScroll.current) return
+    didInitialScroll.current = true
+    scrollToBottom()
+    const t1 = setTimeout(scrollToBottom, 60)
+    const t2 = setTimeout(scrollToBottom, 250)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [])
 
   // Pin to the newest message on send/receive, but NOT when prepending older history.
   useEffect(() => {
@@ -302,7 +323,14 @@ export function TriageChat({
                 className="max-w-[80%] rounded-2xl rounded-tr-sm px-3 py-2 text-sm text-white"
                 style={{ background: '#1F6F5C' }}
               >
-                {m.imageUrls && m.imageUrls.length > 0 && <Photos urls={m.imageUrls} />}
+                {m.imageUrls && m.imageUrls.length > 0 && (
+                  <Photos
+                    urls={m.imageUrls}
+                    onImgLoad={() => {
+                      if (stickBottom.current) scrollToBottom()
+                    }}
+                  />
+                )}
                 {m.content && <span>{m.content}</span>}
               </div>
               <Avatar label={userInitial} bg="#D9853B" />

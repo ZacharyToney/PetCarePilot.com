@@ -37,6 +37,17 @@ export async function runChatTurn(args: {
   const name = companionName(petId)
   // Look at the photos (if any) before routing, so the decision reflects what's visible.
   const photoObs = imageUrls.length ? await describeImages(imageUrls, petName) : null
+
+  // A photo WAS attached but vision came back empty (transient gateway miss). Don't let the
+  // model improvise here — it has wrongly replied "I'm not seeing a photo attached." Return a
+  // deterministic, honest reply so we never deny a photo the owner actually sent.
+  if (imageUrls.length && !photoObs) {
+    return {
+      kind: 'chat',
+      reply: `I can see you sent a photo of ${petName}, but I'm having trouble getting a clear read on it right now. Could you try sending it again, ideally a clear, well lit shot?`,
+    }
+  }
+
   const { context } = await retrieveContext(petId, message)
   const convo = history
     .slice(-10)
@@ -59,13 +70,10 @@ For chat replies:
 - Never use em dashes or en dashes. No markdown. Never say "As an AI" or anything like it.
 - You still never diagnose or recommend specific medications or doses. For those, point them to their vet.`
 
-  let photoBlock = ''
-  if (photoObs) {
-    photoBlock = `\n\nPHOTO OBSERVATIONS (from photos the owner just attached):\n${photoObs}`
-  } else if (imageUrls.length) {
-    // A photo was attached but couldn't be analyzed — acknowledge it; never deny it.
-    photoBlock = `\n\nNOTE: the owner attached a photo, but it couldn't be analyzed this time. Choose mode "chat", acknowledge that you got their photo but couldn't make anything out about ${petName} in it, and warmly invite them to send a clear photo of ${petName}. Do not say that no photo was attached.`
-  }
+  // photoObs is non-null here (the empty-photo case short-circuited above).
+  const photoBlock = photoObs
+    ? `\n\nPHOTO OBSERVATIONS (from photos the owner just attached):\n${photoObs}`
+    : ''
   const prompt = `${context}${photoBlock}\n\nRECENT CONVERSATION:\n${convo || '(none yet)'}\n\nLATEST OWNER MESSAGE:\n${message}`
 
   let routed: z.infer<typeof Router>

@@ -15,11 +15,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh" style={{ background: '#FAF6EE', color: '#15302B' }}>
       <header className="border-b" style={{ borderColor: '#E7DECE', background: '#FFFDF8' }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between p-4">
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
             <LogoMark className="h-7 w-7" />
-            <span className="font-display text-lg font-semibold">PetCarePilot</span>
+            <span className="hidden font-display text-lg font-semibold sm:inline">PetCarePilot</span>
           </Link>
-          <nav className="flex items-center gap-4 text-sm" style={{ color: '#5C5448' }}>
+          <nav className="flex items-center gap-3 whitespace-nowrap text-sm sm:gap-4" style={{ color: '#5C5448' }}>
             <Link href="/dashboard" className="hover:opacity-70">
               Pets
             </Link>
