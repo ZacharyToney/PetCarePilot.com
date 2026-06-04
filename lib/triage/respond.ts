@@ -54,6 +54,7 @@ Base your decision on the CURRENT message and photo, not on past records. Do NOT
 For chat replies:
 - Talk like a real person texting a friend. Warm and brief. Mention ${petName} by name when it fits.
 - If a photo was attached and ${petName} looks healthy, say so warmly (mention what looks good) and invite them to point out anything specific they're worried about.
+- If the photo observations say the image is not a pet or not ${petName} (a person, a cartoon, an object, a screenshot), gently say it doesn't look like ${petName} and invite them to send a clear photo of ${petName}.
 - If they ask how you are, answer warmly and turn it back to ${petName}.
 - Never use em dashes or en dashes. No markdown. Never say "As an AI" or anything like it.
 - You still never diagnose or recommend specific medications or doses. For those, point them to their vet.`
@@ -62,8 +63,8 @@ For chat replies:
   if (photoObs) {
     photoBlock = `\n\nPHOTO OBSERVATIONS (from photos the owner just attached):\n${photoObs}`
   } else if (imageUrls.length) {
-    // A photo was attached but we couldn't read it — tell the model so it responds sensibly.
-    photoBlock = `\n\nNOTE: the owner attached a photo but it could not be opened. Choose mode "chat" and warmly ask them to try uploading it again (a clear JPEG or PNG works best). Do not pretend you can see it.`
+    // A photo was attached but couldn't be analyzed — acknowledge it; never deny it.
+    photoBlock = `\n\nNOTE: the owner attached a photo, but it couldn't be analyzed this time. Choose mode "chat", acknowledge that you got their photo but couldn't make anything out about ${petName} in it, and warmly invite them to send a clear photo of ${petName}. Do not say that no photo was attached.`
   }
   const prompt = `${context}${photoBlock}\n\nRECENT CONVERSATION:\n${convo || '(none yet)'}\n\nLATEST OWNER MESSAGE:\n${message}`
 

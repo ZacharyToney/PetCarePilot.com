@@ -1,4 +1,5 @@
 import { getSupabaseServer } from '@/lib/supabase/server'
+import { supabaseAdmin } from '@/lib/supabase/admin'
 import type { TriageResult } from './schema'
 
 export const PAGE_SIZE = 25
@@ -36,7 +37,8 @@ export async function loadMessages(
   const allPaths = [...new Set(page.flatMap((m) => m.image_paths ?? []))]
   const urlByPath = new Map<string, string>()
   if (allPaths.length) {
-    const { data: signed } = await supabase.storage.from('pet-photos').createSignedUrls(allPaths, 3600)
+    // Service-role signing (reliable); the message query above is RLS-scoped to the owner.
+    const { data: signed } = await supabaseAdmin().storage.from('pet-photos').createSignedUrls(allPaths, 3600)
     for (const s of signed ?? []) {
       if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl)
     }
