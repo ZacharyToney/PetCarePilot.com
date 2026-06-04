@@ -31,37 +31,50 @@ async function fetchImagePart(url: string): Promise<ImagePart | null> {
   }
 }
 
-// Describe up to a few attached photos as plain text. Inline bytes keep the structured
-// triage call text-only (vision + structured output together failed through the gateway).
-// Returns null on any failure (degrade gracefully to a text-only triage).
+// Describe ONE image. Primary model with a one-shot fallback (mirrors runTriage),
+// since a single combined multi-image call proved fragile through the gateway.
+async function describeOne(part: ImagePart, petName: string): Promise<string | null> {
+  const messages = [
+    {
+      role: 'user' as const,
+      content: [
+        {
+          type: 'text' as const,
+          text: `Describe what you can see in this photo of ${petName} that could matter for a pet health check. Note anything visible such as skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge. Be factual and brief. If nothing health-relevant is visible, say so.`,
+        },
+        part,
+      ],
+    },
+  ]
+  try {
+    return cleanProse((await generateText({ model: MODELS.triage, messages })).text)
+  } catch (err1) {
+    const e1 = err1 as { name?: string; message?: string }
+    console.error(`[triage] vision primary failed: ${e1?.name ?? ''} ${e1?.message ?? err1}`)
+    try {
+      return cleanProse((await generateText({ model: MODELS.triageFallback, messages })).text)
+    } catch (err2) {
+      const e2 = err2 as { name?: string; message?: string }
+      console.error(`[triage] vision fallback failed: ${e2?.name ?? ''} ${e2?.message ?? err2}`)
+      return null
+    }
+  }
+}
+
+// Describe up to a few attached photos as plain text. Each image is described in its
+// own call (the proven single-image path) and the results are combined; returns null
+// only if EVERY image fails. Keeps the structured triage call text-only.
 export async function describeImages(imageUrls: string[], petName: string): Promise<string | null> {
   const parts = (await Promise.all(imageUrls.slice(0, 4).map(fetchImagePart))).filter(
     (p): p is ImagePart => p !== null,
   )
   if (!parts.length) return null
-  try {
-    const noun = parts.length > 1 ? 'these photos' : 'this photo'
-    const { text } = await generateText({
-      model: MODELS.triage,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `Describe what you can see in ${noun} of ${petName} that could matter for a pet health check. Note anything visible such as skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge. Be factual and brief. If nothing health-relevant is visible, say so.`,
-            },
-            ...parts,
-          ],
-        },
-      ],
-    })
-    return cleanProse(text)
-  } catch (err) {
-    const e = err as { name?: string; message?: string }
-    console.error(`[triage] image description failed: ${e?.name ?? ''} ${e?.message ?? err}`)
-    return null
-  }
+  const notes = (await Promise.all(parts.map((p) => describeOne(p, petName)))).filter(
+    (n): n is string => !!n,
+  )
+  if (!notes.length) return null
+  if (notes.length === 1) return notes[0]
+  return notes.map((n, i) => `Photo ${i + 1}: ${n}`).join('\n\n')
 }
 
 function buildSystem(name: string, petName: string): string {
