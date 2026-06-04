@@ -18,9 +18,14 @@ export async function describeImage(imageUrl: string, petName: string): Promise<
     const res = await fetch(imageUrl)
     if (!res.ok) return null
     const ct = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || ''
-    // If the fetch returned an error page instead of an image, skip vision (degrade to text-only).
-    if (ct.startsWith('text/') || ct.includes('html') || ct.includes('json')) return null
-    const mediaType = ct.startsWith('image/') ? ct : 'image/jpeg'
+    // Vision models only accept these. AVIF/HEIC, error pages, etc. are skipped
+    // (the client converts uploads to JPEG, so this is a defensive backstop).
+    const SUPPORTED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+    if (!SUPPORTED.includes(ct)) {
+      console.error('[triage] skipping unsupported image type:', ct || '(none)')
+      return null
+    }
+    const mediaType = ct
     const bytes = new Uint8Array(await res.arrayBuffer())
     const { text } = await generateText({
       model: MODELS.triage,
@@ -39,7 +44,8 @@ export async function describeImage(imageUrl: string, petName: string): Promise<
     })
     return cleanProse(text)
   } catch (err) {
-    console.error('[triage] image description failed:', err)
+    const e = err as { name?: string; message?: string }
+    console.error(`[triage] image description failed: ${e?.name ?? ''} ${e?.message ?? err}`)
     return null
   }
 }

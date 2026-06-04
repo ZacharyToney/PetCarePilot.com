@@ -57,7 +57,13 @@ For chat replies:
 - Never use em dashes or en dashes. No markdown. Never say "As an AI" or anything like it.
 - You still never diagnose or recommend specific medications or doses. For those, point them to their vet.`
 
-  const photoBlock = photoObs ? `\n\nPHOTO OBSERVATIONS (from a photo the owner just attached):\n${photoObs}` : ''
+  let photoBlock = ''
+  if (photoObs) {
+    photoBlock = `\n\nPHOTO OBSERVATIONS (from a photo the owner just attached):\n${photoObs}`
+  } else if (imageUrl) {
+    // A photo was attached but we couldn't read it — tell the model so it responds sensibly.
+    photoBlock = `\n\nNOTE: the owner attached a photo but it could not be opened. Choose mode "chat" and warmly ask them to try uploading it again (a clear JPEG or PNG works best). Do not pretend you can see it.`
+  }
   const prompt = `${context}${photoBlock}\n\nRECENT CONVERSATION:\n${convo || '(none yet)'}\n\nLATEST OWNER MESSAGE:\n${message}`
 
   let routed: z.infer<typeof Router>
