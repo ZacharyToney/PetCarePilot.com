@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabaseBrowser } from '@/lib/supabase/client'
+import { Turnstile, turnstileEnabled, type TurnstileHandle } from '@/components/turnstile'
 
 const INK = '#15302B'
 const TEAL = '#1F6F5C'
@@ -15,6 +16,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(true)
+  const [token, setToken] = useState<string | null>(null)
+  const turnstile = useRef<TurnstileHandle>(null)
 
   // If already signed in, skip the form and go straight to the dashboard.
   useEffect(() => {
@@ -27,15 +30,28 @@ export default function LoginPage() {
   }, [router])
 
   async function send() {
+    if (turnstileEnabled && !token) {
+      setError('Please complete the verification below.')
+      return
+    }
     setLoading(true)
     setError(null)
     const { error } = await supabaseBrowser().auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        ...(token ? { captchaToken: token } : {}),
+      },
     })
     setLoading(false)
-    if (error) setError(error.message)
-    else setSent(true)
+    if (error) {
+      setError(error.message)
+      // Tokens are single-use — reset so the user can retry.
+      turnstile.current?.reset()
+      setToken(null)
+    } else {
+      setSent(true)
+    }
   }
 
   if (checking) {
@@ -87,11 +103,16 @@ export default function LoginPage() {
                 onKeyDown={(e) => e.key === 'Enter' && email && send()}
               />
               {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+              {turnstileEnabled && (
+                <div className="mt-3 flex justify-center">
+                  <Turnstile ref={turnstile} onToken={setToken} />
+                </div>
+              )}
               <button
                 className="mt-3 w-full rounded-xl px-3 py-2.5 font-semibold text-white transition-transform hover:-translate-y-0.5 disabled:opacity-50"
                 style={{ background: TEAL }}
                 onClick={send}
-                disabled={!email || loading}
+                disabled={!email || loading || (turnstileEnabled && !token)}
               >
                 {loading ? 'Sending…' : 'Send magic link'}
               </button>
