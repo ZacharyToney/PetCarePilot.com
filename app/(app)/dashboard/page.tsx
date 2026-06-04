@@ -3,6 +3,8 @@ import { after } from 'next/server'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { sendEmail, welcomeEmail } from '@/lib/email'
 import { sendCapiEvent } from '@/lib/analytics/capi'
+import { sendGaEvent } from '@/lib/analytics/ga'
+import { getAttribution } from '@/lib/analytics/attribution'
 import { planValue } from '@/lib/analytics/events'
 import { ConversionPixels } from '@/components/conversion-pixels'
 
@@ -41,7 +43,20 @@ export default async function DashboardPage({
     const eventId = registrationEventId
     const email = user.email
     const userId = user.id
-    after(() => sendCapiEvent({ eventName: 'CompleteRegistration', eventId, email, userId }))
+    // Fire CompleteRegistration server-side (CAPI + GA4) with the persisted ad identifiers,
+    // matched on email — this is what survives the magic-link browser hop.
+    after(async () => {
+      const attr = await getAttribution(email)
+      await sendCapiEvent({
+        eventName: 'CompleteRegistration',
+        eventId,
+        email,
+        userId,
+        fbc: attr?.fbc,
+        fbp: attr?.fbp,
+      })
+      await sendGaEvent({ name: 'sign_up', clientId: attr?.ga_client_id, userId })
+    })
   }
 
   // After a Stripe checkout we land on /dashboard?upgraded=1&iv=<interval>&ev=<id>;

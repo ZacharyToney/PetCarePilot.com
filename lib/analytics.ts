@@ -17,7 +17,10 @@ export function track(event: EventKey, params: Params = {}, opts: { eventId?: st
     ttq?: { track?: (...a: unknown[]) => void }
   }
   try {
-    w.gtag?.('event', def.ga ?? event, params)
+    // serverGa events are sent to GA4 from the server (Measurement Protocol); firing gtag
+    // here too would double-count them in GA, so skip the client gtag for those.
+    const serverGa = 'serverGa' in def && def.serverGa
+    if (!serverGa) w.gtag?.('event', def.ga ?? event, params)
   } catch {}
   try {
     // 4th arg { eventID } is what lets Meta dedupe this against the CAPI event.

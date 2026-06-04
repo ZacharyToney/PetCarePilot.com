@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Pixels } from "@/components/pixels";
+import { FirstTouch } from "@/components/first-touch";
 import "./globals.css";
 
 const display = Fraunces({
@@ -54,6 +55,7 @@ export default function RootLayout({
         <Analytics />
         <SpeedInsights />
         <Pixels />
+        <FirstTouch />
         {process.env.NEXT_PUBLIC_GA_ID && (
           <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
         )}
