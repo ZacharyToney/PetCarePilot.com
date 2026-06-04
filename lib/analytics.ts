@@ -1,21 +1,38 @@
+import { EVENTS, type EventKey } from './analytics/events'
+
 type Params = Record<string, unknown>
 
 // Fire a conversion/funnel event to whatever analytics + ad pixels are configured.
-// Safe to call anywhere on the client; no-ops if a given pixel isn't loaded.
-export function track(event: string, params: Params = {}) {
-  if (typeof window === 'undefined') return
+// Returns the event_id used so callers can thread the SAME id to the server-side
+// Conversions API for browser↔server deduplication. Safe to call anywhere on the
+// client; no-ops if a given pixel isn't loaded.
+export function track(event: EventKey, params: Params = {}, opts: { eventId?: string } = {}): string {
+  const eventId = opts.eventId ?? genId()
+  if (typeof window === 'undefined') return eventId
+
+  const def = EVENTS[event]
   const w = window as unknown as {
     gtag?: (...a: unknown[]) => void
     fbq?: (...a: unknown[]) => void
     ttq?: { track?: (...a: unknown[]) => void }
   }
   try {
-    w.gtag?.('event', event, params)
+    w.gtag?.('event', def.ga ?? event, params)
   } catch {}
   try {
-    w.fbq?.('trackCustom', event, params)
+    // 4th arg { eventID } is what lets Meta dedupe this against the CAPI event.
+    w.fbq?.(def.meta.standard ? 'track' : 'trackCustom', def.meta.name, params, { eventID: eventId })
   } catch {}
   try {
-    w.ttq?.track?.(event, params)
+    w.ttq?.track?.(def.meta.name, params)
   } catch {}
+  return eventId
+}
+
+function genId(): string {
+  try {
+    return crypto.randomUUID()
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  }
 }

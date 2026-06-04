@@ -11,7 +11,7 @@ export default function PrivacyPage() {
         <LogoMark className="h-5 w-5" /> PetCarePilot
       </Link>
       <h1 className="font-display mt-5 text-4xl">Privacy Policy</h1>
-      <p className="mt-2 text-sm" style={{ color: "#8A8275" }}>Last updated: June 3, 2026</p>
+      <p className="mt-2 text-sm" style={{ color: "#8A8275" }}>Last updated: June 4, 2026</p>
 
       <div
         className="mt-8 rounded-2xl border p-8 text-base leading-relaxed md:columns-2 md:gap-12 [&>p]:mb-5 [&>p]:break-inside-avoid"
@@ -37,6 +37,12 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>No selling.</strong> We do not sell your personal data.
+        </p>
+        <p>
+          <strong>Advertising measurement.</strong> To measure the performance of our ads, we share
+          <em> hashed</em> (irreversibly scrambled) identifiers, such as a hashed version of your email, with
+          advertising partners like Meta via their pixel and Conversions API. We never share your raw email, your
+          pets&rsquo; health details, or your questions and photos for advertising.
         </p>
         <p>
           Questions or deletion requests?{" "}
