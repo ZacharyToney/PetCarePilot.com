@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { AccountActions } from '@/components/account-actions'
+import { signOut } from '@/app/(app)/account/actions'
 
 export default async function AccountPage() {
   const supabase = await getSupabaseServer()
@@ -29,6 +30,16 @@ export default async function AccountPage() {
           Manage plan & billing →
         </Link>
       </div>
+
+      <form action={signOut}>
+        <button
+          type="submit"
+          className="rounded-full border px-4 py-2 text-sm font-medium"
+          style={{ borderColor: '#E7DECE', background: '#FFFDF8', color: '#5C5448' }}
+        >
+          Sign out
+        </button>
+      </form>
 
       <AccountActions />
     </div>
