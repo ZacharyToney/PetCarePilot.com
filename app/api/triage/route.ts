@@ -3,6 +3,7 @@ import { getSupabaseServer } from '@/lib/supabase/server'
 import { canRunTriage, type Entitlement } from '@/lib/billing/entitlements'
 import { runTriage } from '@/lib/triage/triage'
 import { moderateText, moderateImage } from '@/lib/moderation/sightengine'
+import type { Json } from '@/lib/database.types'
 
 export async function POST(req: Request) {
   const supabase = await getSupabaseServer()
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
 
   await supabase
     .from('triage_messages')
-    .insert({ pet_id: petId, role: 'assistant', content: result.headline })
+    .insert({ pet_id: petId, role: 'assistant', content: result.headline, data: result as unknown as Json })
 
   await supabase
     .from('usage_counters')
