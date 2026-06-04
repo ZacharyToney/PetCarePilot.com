@@ -39,7 +39,9 @@ export default async function BillingPage() {
         <section className="space-y-3">
           <h2 className="font-medium">PetCarePilot Pro</h2>
           <p className="text-sm text-muted-foreground">
-            Unlimited triage, multiple pets, full history, and reminders.
+            Unlimited triage, multiple pets, full history, and reminders. Start with a{' '}
+            <strong>7-day free trial</strong> — card required, cancel anytime before it ends and you
+            won’t be charged.
           </p>
           <BillingActions paid={paid} />
         </section>

@@ -51,7 +51,8 @@ export function BillingActions({ paid }: { paid: boolean }) {
               <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800">{p.note}</span>
             )}
           </div>
-          <div className="mt-1">
+          <p className="mt-1 text-xs text-muted-foreground">7-day free trial, then</p>
+          <div>
             <span className="text-2xl font-semibold">{p.price}</span>
             <span className="text-muted-foreground">{p.per}</span>
           </div>
