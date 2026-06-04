@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { TriageChat } from '@/components/triage-chat'
+import type { TriageResult } from '@/lib/triage/schema'
 
 export default async function TriagePage({ params }: { params: Promise<{ petId: string }> }) {
   const { petId } = await params
@@ -11,9 +12,15 @@ export default async function TriagePage({ params }: { params: Promise<{ petId: 
 
   const { data: messages } = await supabase
     .from('triage_messages')
-    .select('role,content')
+    .select('role,content,data')
     .eq('pet_id', petId)
     .order('created_at', { ascending: true })
 
-  return <TriageChat petId={pet.id} petName={pet.name} initialMessages={messages ?? []} />
+  const initial = (messages ?? []).map((m) => ({
+    role: m.role,
+    content: m.content,
+    data: (m.data as TriageResult | null) ?? null,
+  }))
+
+  return <TriageChat petId={pet.id} petName={pet.name} initialMessages={initial} />
 }
