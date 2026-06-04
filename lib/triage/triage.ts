@@ -1,4 +1,4 @@
-import { generateObject } from 'ai'
+import { generateObject, generateText } from 'ai'
 import { MODELS } from '@/lib/ai/gateway'
 import { TriageResult } from './schema'
 import { detectEmergency } from './emergency-rules'
@@ -7,6 +7,42 @@ import { recordHealthEvent } from '@/lib/events/record'
 import { refreshPetSummary } from '@/lib/memory/summarize'
 import { companionName } from '@/lib/companion'
 import { cleanProse } from '@/lib/text'
+
+// Describe an attached photo as plain text. We fetch the bytes ourselves and send
+// them inline (base64), so we never rely on the gateway fetching a Supabase signed
+// URL, and we keep the structured triage call text-only (vision + structured output
+// together was failing through the gateway). Returns null on any failure (degrade
+// gracefully to a text-only triage).
+async function describeImage(imageUrl: string, petName: string): Promise<string | null> {
+  try {
+    const res = await fetch(imageUrl)
+    if (!res.ok) return null
+    const ct = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || ''
+    // If the fetch returned an error page instead of an image, skip vision (degrade to text-only).
+    if (ct.startsWith('text/') || ct.includes('html') || ct.includes('json')) return null
+    const mediaType = ct.startsWith('image/') ? ct : 'image/jpeg'
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    const { text } = await generateText({
+      model: MODELS.triage,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: `Describe what you can see in this photo of ${petName} that could matter for a pet health check. Note anything visible such as skin, wounds, eyes, ears, gait or posture, swelling, lumps, stool, or discharge. Be factual and brief. If nothing health-relevant is visible, say so.`,
+            },
+            { type: 'image', image: bytes, mediaType },
+          ],
+        },
+      ],
+    })
+    return cleanProse(text)
+  } catch (err) {
+    console.error('[triage] image description failed:', err)
+    return null
+  }
+}
 
 function buildSystem(name: string, petName: string): string {
   return `You are ${name}, ${petName}'s personal care companion. You talk to ${petName}'s owner like a warm, knowledgeable friend who happens to know pet health.
@@ -26,7 +62,7 @@ Safety (never break these):
 Use ${petName}'s profile and past records to personalize your answer. Write memoryNote as one short, factual sentence about today's concern for ${petName}'s long-term record.`
 }
 
-type Part = { type: 'text'; text: string } | { type: 'image'; image: URL }
+type Part = { type: 'text'; text: string }
 
 export async function runTriage(
   petId: string,
@@ -38,8 +74,14 @@ export async function runTriage(
   const flag = detectEmergency(message)
   const { context } = await retrieveContext(petId, message)
 
-  const parts: Part[] = [{ type: 'text', text: `${context}\n\nOWNER MESSAGE:\n${message}` }]
-  if (imageUrl) parts.push({ type: 'image', image: new URL(imageUrl) })
+  // Vision runs as a separate text-describe step; the structured call stays text-only.
+  let photoNote = ''
+  if (imageUrl) {
+    const desc = await describeImage(imageUrl, petName)
+    if (desc) photoNote = `\n\nPHOTO OBSERVATIONS (from a photo the owner attached):\n${desc}`
+  }
+
+  const parts: Part[] = [{ type: 'text', text: `${context}${photoNote}\n\nOWNER MESSAGE:\n${message}` }]
   if (flag.isEmergency) {
     parts.push({
       type: 'text',
