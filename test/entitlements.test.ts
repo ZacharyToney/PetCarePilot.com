@@ -20,17 +20,22 @@ describe('entitlements', () => {
     ).toBe(true)
   })
 
-  it('allows a user inside the trial window', () => {
-    const future = new Date(Date.now() + 86_400_000).toISOString()
+  it('allows a pro user in the Stripe-managed trial (status trialing)', () => {
     expect(
-      canRunTriage({ plan: 'free', subscription_status: 'trialing', trial_ends_at: future }, 999).allowed,
+      canRunTriage({ plan: 'pro', subscription_status: 'trialing', trial_ends_at: null }, 999).allowed,
     ).toBe(true)
   })
 
-  it('blocks an expired trial over the limit', () => {
-    const past = new Date(Date.now() - 86_400_000).toISOString()
+  it('blocks a canceled subscriber over the free limit', () => {
     expect(
-      canRunTriage({ plan: 'free', subscription_status: 'trialing', trial_ends_at: past }, 5).allowed,
+      canRunTriage({ plan: 'free', subscription_status: 'canceled', trial_ends_at: null }, 5).allowed,
+    ).toBe(false)
+  })
+
+  it('does not treat a plain trialing-without-plan as paid', () => {
+    // Defensive: a `trialing` status must still have a pro/family plan to count as paid.
+    expect(
+      canRunTriage({ plan: 'free', subscription_status: 'trialing', trial_ends_at: null }, 5).allowed,
     ).toBe(false)
   })
 

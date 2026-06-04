@@ -37,7 +37,10 @@ export async function POST(req: Request) {
     success_url: `${appUrl}/dashboard?upgraded=1`,
     cancel_url: `${appUrl}/billing`,
     metadata: { user_id: user.id, plan: 'pro' },
-    subscription_data: { metadata: { user_id: user.id, plan: 'pro' } },
+    subscription_data: {
+      trial_period_days: 7,
+      metadata: { user_id: user.id, plan: 'pro' },
+    },
   })
 
   return NextResponse.json({ url: session.url })
