@@ -41,9 +41,10 @@ export default function PrivacyPage() {
         <p>
           <strong>Advertising &amp; analytics measurement.</strong> To measure how our ads perform, we share
           <em> hashed</em> (irreversibly scrambled) identifiers, such as a hashed version of your email, plus
-          ad-click and campaign information (for example which ad you came from) with measurement partners like
-          Meta and Google Analytics, via their pixels, Conversions API, and Measurement Protocol. We never share
-          your raw email, your pets&rsquo; health details, or your questions and photos for advertising.
+          ad-click and campaign information (for example which ad you came from) and limited device/connection
+          details (IP address and browser type) with measurement partners like Meta and Google Analytics, via
+          their pixels, Conversions API, and Measurement Protocol. We never share your raw email, your
+          pets&rsquo; health details, or your questions and photos for advertising.
         </p>
         <p>
           Questions or deletion requests?{" "}

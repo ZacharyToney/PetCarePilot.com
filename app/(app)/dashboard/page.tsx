@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { after } from 'next/server'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { sendEmail, welcomeEmail } from '@/lib/email'
@@ -45,6 +46,10 @@ export default async function DashboardPage({
     const eventId = registrationEventId
     const email = user.email
     const userId = user.id
+    // Capture the user's IP + UA from this (their own) request to raise Meta match quality.
+    const h = await headers()
+    const clientIp = h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
+    const clientUserAgent = h.get('user-agent') ?? null
     // Fire CompleteRegistration server-side (CAPI + GA4) with the persisted ad identifiers,
     // matched on email — this is what survives the magic-link browser hop.
     after(async () => {
@@ -56,6 +61,8 @@ export default async function DashboardPage({
         userId,
         fbc: attr?.fbc,
         fbp: attr?.fbp,
+        clientIp,
+        clientUserAgent,
       })
       await sendGaEvent({ name: 'sign_up', clientId: attr?.ga_client_id, userId })
     })
