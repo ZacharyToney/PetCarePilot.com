@@ -54,13 +54,23 @@ export default function LoginPage() {
   const [token, setToken] = useState<string | null>(null)
   const turnstile = useRef<TurnstileHandle>(null)
 
-  // If already signed in, skip the form and go straight to the dashboard.
+  // If already signed in, skip the form and go straight to the dashboard. Otherwise show
+  // the form — and surface a friendly note if a failed/expired/cross-browser sign-in link
+  // bounced here with ?error=link (read from the URL, not useSearchParams, to keep /login
+  // statically rendered).
   useEffect(() => {
+    const linkError = new URLSearchParams(window.location.search).get('error') === 'link'
     supabaseBrowser()
       .auth.getUser()
       .then(({ data }) => {
-        if (data.user) router.replace('/dashboard')
-        else setChecking(false)
+        if (data.user) {
+          router.replace('/dashboard')
+        } else {
+          setChecking(false)
+          if (linkError) {
+            setError("That sign-in link didn't work — it may have expired or already been used. Enter your email and we'll send a fresh one.")
+          }
+        }
       })
   }, [router])
 

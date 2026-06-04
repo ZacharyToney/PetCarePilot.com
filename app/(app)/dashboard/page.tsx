@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { after } from 'next/server'
+import { redirect } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { sendEmail, welcomeEmail } from '@/lib/email'
 import { sendCapiEvent } from '@/lib/analytics/capi'
@@ -27,16 +28,17 @@ export default async function DashboardPage({
   const {
     data: { user },
   } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
 
   const [{ data: pets }, { data: profile }] = await Promise.all([
     supabase.from('pets').select('id,name,species,breed').order('created_at', { ascending: true }),
-    supabase.from('profiles').select('welcomed').eq('id', user!.id).single(),
+    supabase.from('profiles').select('welcomed').eq('id', user.id).single(),
   ])
 
   // Send the welcome email once, on first dashboard visit — and fire the
   // CompleteRegistration conversion (browser + CAPI, deduped by a shared id).
   let registrationEventId: string | null = null
-  if (user?.email && profile && !profile.welcomed) {
+  if (user.email && profile && !profile.welcomed) {
     await sendEmail({ to: user.email, subject: 'Welcome to PetCarePilot 🐾', html: welcomeEmail() })
     await supabase.from('profiles').update({ welcomed: true }).eq('id', user.id)
     registrationEventId = crypto.randomUUID()
