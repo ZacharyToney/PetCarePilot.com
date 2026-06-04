@@ -281,6 +281,9 @@ export default function LandingPage() {
             <Link href="/legal/privacy" className="hover:opacity-70">
               Privacy
             </Link>
+            <Link href="/contact" className="hover:opacity-70">
+              Contact
+            </Link>
             <Link href="/login" className="hover:opacity-70">
               Sign in
             </Link>
