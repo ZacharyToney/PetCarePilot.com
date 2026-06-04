@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { BillingActions } from '@/components/billing-actions'
 
@@ -14,11 +15,12 @@ export default async function BillingPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
 
   const { data: profile } = await supabase
     .from('profiles')
     .select('plan,subscription_status,trial_ends_at')
-    .eq('id', user!.id)
+    .eq('id', user.id)
     .single()
 
   const active = profile?.subscription_status === 'active'

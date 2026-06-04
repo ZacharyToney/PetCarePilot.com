@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { AccountActions } from '@/components/account-actions'
 import { signOut } from '@/app/(app)/account/actions'
@@ -8,10 +9,11 @@ export default async function AccountPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
   const { data: profile } = await supabase
     .from('profiles')
     .select('plan,subscription_status')
-    .eq('id', user!.id)
+    .eq('id', user.id)
     .single()
 
   return (
