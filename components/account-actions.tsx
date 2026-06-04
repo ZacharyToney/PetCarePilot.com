@@ -7,23 +7,8 @@ export function AccountActions() {
   const [pending, startTransition] = useTransition()
   const [confirming, setConfirming] = useState(false)
 
-  async function portal() {
-    const res = await fetch('/api/stripe/portal', { method: 'POST' })
-    const d = (await res.json()) as { url?: string }
-    if (d.url) window.location.href = d.url
-    else alert('No subscription to manage yet — start your free trial from Billing.')
-  }
-
   return (
     <div className="space-y-6">
-      <button
-        onClick={portal}
-        className="rounded-full border px-4 py-2 text-sm font-medium"
-        style={{ borderColor: '#E7DECE', background: '#FFFDF8' }}
-      >
-        Manage subscription
-      </button>
-
       <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
         <h3 className="text-sm font-medium text-red-800">Delete account</h3>
         <p className="mt-1 text-sm text-red-700">

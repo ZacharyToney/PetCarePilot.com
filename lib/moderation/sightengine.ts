@@ -50,6 +50,8 @@ export async function moderateText(text: string): Promise<ModerationResult> {
 
 // ---------- IMAGE (check.json → per-model score objects) ----------
 export function classifyImage(json: unknown): ModerationResult {
+  // External Sightengine JSON is loosely shaped; num() coerces each access safely.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const j = json as Record<string, any>
   const reasons: string[] = []
 

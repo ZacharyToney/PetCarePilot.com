@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getSupabaseServer } from '@/lib/supabase/server'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
 import { PetMeds } from '@/components/pet-meds'
+import { cleanProse } from '@/lib/text'
 
 const SPECIES_EMOJI: Record<string, string> = {
   dog: '🐶',
@@ -105,11 +106,11 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
         </div>
       </div>
 
-      {summary?.summary && (
+      {summary?.summary && cleanProse(summary.summary) && (
         <section className="rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-4">
           <h2 className="mb-1 text-sm font-medium">📋 Health summary</h2>
-          <p className="text-sm" style={{ color: '#5C5448' }}>
-            {summary.summary}
+          <p className="text-sm leading-relaxed" style={{ color: '#5C5448' }}>
+            {cleanProse(summary.summary)}
           </p>
         </section>
       )}
@@ -118,31 +119,52 @@ export default async function PetPage({ params }: { params: Promise<{ petId: str
         <h2 className="text-sm font-medium">Timeline</h2>
         {events?.length ? (
           <ul className="space-y-2">
-            {events.map((e) => (
-              <li
-                key={e.id}
-                className="flex items-start gap-3 rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-3"
-              >
-                <span
-                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: e.severity ? SEVERITY_DOT[e.severity] : '#d6cdbd' }}
-                />
-                <div className="min-w-0">
-                  <p className="text-sm">{e.summary}</p>
-                  <p className="text-xs" style={{ color: '#8A8275' }}>
-                    {new Date(e.occurred_at).toLocaleDateString()} ·{' '}
-                    {e.severity ? e.severity.replace('_', ' ') : e.type}
-                  </p>
-                </div>
-              </li>
-            ))}
+            {events.map((e) => {
+              const isCheck = e.type === 'triage'
+              const inner = (
+                <>
+                  <span
+                    className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: e.severity ? SEVERITY_DOT[e.severity] : '#d6cdbd' }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">{e.summary}</p>
+                    <p className="text-xs" style={{ color: '#8A8275' }}>
+                      {new Date(e.occurred_at).toLocaleDateString()} ·{' '}
+                      {e.severity ? e.severity.replace('_', ' ') : e.type}
+                    </p>
+                  </div>
+                  {isCheck && (
+                    <span className="mt-0.5 shrink-0 text-sm" style={{ color: '#8A8275' }} aria-hidden>
+                      ›
+                    </span>
+                  )}
+                </>
+              )
+              return (
+                <li key={e.id}>
+                  {isCheck ? (
+                    <Link
+                      href={`/pets/${pet.id}/checks/${e.id}`}
+                      className="flex items-start gap-3 rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-3 transition-colors hover:border-[#1F6F5C]"
+                    >
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div className="flex items-start gap-3 rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-3">
+                      {inner}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <div
             className="rounded-2xl border border-dashed border-[#E7DECE] p-6 text-center text-sm"
             style={{ color: '#5C5448' }}
           >
-            No history yet — ask your first question to start {pet.name}’s record.
+            No history yet. Ask your first question to start {pet.name}’s record.
           </div>
         )}
       </section>

@@ -26,6 +26,20 @@ describe('entitlements', () => {
     ).toBe(true)
   })
 
+  it('allows a pro trial whose end date is in the future', () => {
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString()
+    expect(
+      canRunTriage({ plan: 'pro', subscription_status: 'trialing', trial_ends_at: future }, 999).allowed,
+    ).toBe(true)
+  })
+
+  it('blocks a pro trial whose end date has already passed (missed-webhook backstop)', () => {
+    const past = new Date(Date.now() - 86_400_000).toISOString()
+    expect(
+      canRunTriage({ plan: 'pro', subscription_status: 'trialing', trial_ends_at: past }, 999).allowed,
+    ).toBe(false)
+  })
+
   it('blocks a canceled subscriber over the free limit', () => {
     expect(
       canRunTriage({ plan: 'free', subscription_status: 'canceled', trial_ends_at: null }, 5).allowed,
