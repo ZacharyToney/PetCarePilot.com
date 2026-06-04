@@ -79,6 +79,8 @@ export async function POST(req: Request) {
           value,
           fbp: attr?.fbp ?? md.fbp,
           fbc: attr?.fbc ?? md.fbc,
+          clientIp: md.client_ip,
+          clientUserAgent: md.client_ua,
         })
         await sendGaEvent({
           name: 'start_trial',
@@ -111,6 +113,8 @@ export async function POST(req: Request) {
         const attr = await getAttribution(prof?.email)
         const userId = (sub.metadata?.user_id as string | undefined) ?? prof?.id
         const value = planValue(sub.metadata?.interval as string | undefined)
+        const clientIp = sub.metadata?.client_ip as string | undefined
+        const clientUserAgent = sub.metadata?.client_ua as string | undefined
         await sendCapiEvent({
           eventName: 'Subscribe',
           eventId: `subscribe_${sub.id}`,
@@ -119,6 +123,8 @@ export async function POST(req: Request) {
           value,
           fbp: attr?.fbp,
           fbc: attr?.fbc,
+          clientIp,
+          clientUserAgent,
         })
         // Also fire Purchase so Meta campaigns can optimize/report on Purchase (distinct
         // event_id from Subscribe so they aren't deduped against each other).
@@ -130,6 +136,8 @@ export async function POST(req: Request) {
           value,
           fbp: attr?.fbp,
           fbc: attr?.fbc,
+          clientIp,
+          clientUserAgent,
         })
         await sendGaEvent({
           name: 'purchase',
