@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import { LogoMark } from "@/components/logo-mark";
 
 const TEAL = "#1F6F5C";
 const INK = "#15302B";
@@ -30,13 +32,7 @@ const FAQS: { q: string; a: string }[] = [
 function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2">
-      <span
-        className="flex h-8 w-8 items-center justify-center rounded-full text-sm"
-        style={{ background: TEAL, color: "#FFFDF8" }}
-        aria-hidden
-      >
-        ⌖
-      </span>
+      <LogoMark className="h-8 w-8" />
       <span className="font-display text-lg font-semibold" style={{ color: INK }}>
         PetCarePilot
       </span>
@@ -151,47 +147,84 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* lifestyle band */}
+      <section className="relative z-10 mx-auto max-w-6xl px-6 pt-16">
+        <div
+          className="relative overflow-hidden rounded-[2rem] border"
+          style={{ borderColor: "#E7DECE" }}
+        >
+          <Image
+            src="/brand/hero.webp"
+            alt="A person relaxing on the couch with their dog and cat, checking PetCarePilot on their phone"
+            width={1600}
+            height={894}
+            className="hidden w-full sm:block"
+          />
+          <Image
+            src="/brand/hero-mobile.webp"
+            alt="A person relaxing on the couch with their dog and cat, checking PetCarePilot on their phone"
+            width={800}
+            height={1433}
+            className="block max-h-[26rem] w-full object-cover object-center sm:hidden"
+          />
+          <div className="absolute inset-y-0 left-0 hidden w-1/2 flex-col justify-center p-10 sm:flex lg:p-14">
+            <h2 className="font-display text-3xl leading-tight lg:text-4xl" style={{ color: INK }}>
+              Calm answers,
+              <br />
+              day or night.
+            </h2>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+              Right at home, get clear guidance the moment something seems off — no 2am
+              panic, no waiting room.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* value props */}
       <section className="relative z-10 mx-auto max-w-6xl px-6 py-20">
         <div className="grid gap-6 md:grid-cols-3">
           {[
             {
-              icon: "🧠",
+              img: "/brand/features/feature-memory.webp",
               title: "Remembers your pet",
               body: "A private memory for each pet — breed, history, past symptoms, meds. Every question makes its answers more personal.",
             },
             {
-              icon: "⚡",
+              img: "/brand/features/feature-speed.webp",
               title: "Answers in seconds, 24/7",
               body: "No waiting rooms at 2am. Describe what you see (add a photo) and get clear, calm guidance right away.",
             },
             {
-              icon: "🛟",
+              img: "/brand/features/feature-safety.webp",
               title: "Catches the scary stuff",
               body: "Built-in red-flag detection for bloat, toxins, breathing trouble and more — so true emergencies never get missed.",
             },
           ].map((c, i) => (
             <div
               key={c.title}
-              className="pcp-rise rounded-3xl border p-7"
+              className="pcp-rise overflow-hidden rounded-3xl border"
               style={{
                 borderColor: "#E7DECE",
                 background: "#FFFDF8",
                 animationDelay: `${0.05 * i}s`,
               }}
             >
-              <div
-                className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl text-2xl"
-                style={{ background: "#F1E7D6" }}
-              >
-                {c.icon}
+              <Image
+                src={c.img}
+                alt=""
+                width={800}
+                height={800}
+                className="aspect-[5/3] w-full object-cover"
+              />
+              <div className="p-7">
+                <h3 className="font-display text-xl" style={{ color: INK }}>
+                  {c.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
+                  {c.body}
+                </p>
               </div>
-              <h3 className="font-display text-xl" style={{ color: INK }}>
-                {c.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed" style={{ color: "#5C5448" }}>
-                {c.body}
-              </p>
             </div>
           ))}
         </div>
@@ -204,11 +237,19 @@ export default function LandingPage() {
         </h2>
         <div className="mt-10 grid gap-8 md:grid-cols-3">
           {[
-            { n: "01", t: "Add your pet", d: "A quick profile — name, breed, age, anything they’re dealing with." },
-            { n: "02", t: "Ask anything", d: "Describe the worry or snap a photo. Get severity, home care, and vet questions." },
-            { n: "03", t: "It grows with you", d: "Every visit is saved, so the next answer is sharper than the last." },
+            { n: "01", t: "Add your pet", d: "A quick profile — name, breed, age, anything they’re dealing with.", img: "/brand/steps/step-1.webp" },
+            { n: "02", t: "Ask anything", d: "Describe the worry or snap a photo. Get severity, home care, and vet questions.", img: "/brand/steps/step-2.webp" },
+            { n: "03", t: "It grows with you", d: "Every visit is saved, so the next answer is sharper than the last.", img: "/brand/steps/step-3.webp" },
           ].map((s, i) => (
             <div key={s.n} className="pcp-rise" style={{ animationDelay: `${0.05 * i}s` }}>
+              <Image
+                src={s.img}
+                alt=""
+                width={800}
+                height={800}
+                className="mb-4 aspect-[5/3] w-full rounded-2xl border object-cover"
+                style={{ borderColor: "#E7DECE" }}
+              />
               <div className="font-display text-5xl" style={{ color: AMBER }}>
                 {s.n}
               </div>
