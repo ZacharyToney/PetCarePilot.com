@@ -26,6 +26,40 @@ const FUN_FACTS = [
   'Most dogs can learn 165+ words, signs, and signals.',
 ]
 
+// Convert any browser-decodable image to a downscaled JPEG so the vision model
+// (which rejects AVIF/HEIC) always gets a supported, reasonably sized format.
+async function toJpeg(file: File, maxDim = 1280, quality = 0.85): Promise<Blob> {
+  const dataUrl: string = await new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result as string)
+    r.onerror = () => reject(new Error('read failed'))
+    r.readAsDataURL(file)
+  })
+  const img: HTMLImageElement = await new Promise((resolve, reject) => {
+    const im = new Image()
+    im.onload = () => resolve(im)
+    im.onerror = () => reject(new Error('decode failed'))
+    im.src = dataUrl
+  })
+  let width = img.width
+  let height = img.height
+  const longest = Math.max(width, height)
+  if (longest > maxDim) {
+    const s = maxDim / longest
+    width = Math.round(width * s)
+    height = Math.round(height * s)
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('no canvas context')
+  ctx.drawImage(img, 0, 0, width, height)
+  return await new Promise((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', quality)
+  })
+}
+
 function Avatar({ label, bg }: { label: string; bg: string }) {
   return (
     <span
@@ -81,9 +115,12 @@ export function TriageChat({
       data: { user },
     } = await sb.auth.getUser()
     if (!user) return undefined
-    const safeName = file.name.replace(/[^\w.]/g, '_')
-    const path = `${user.id}/${petId}/${crypto.randomUUID()}-${safeName}`
-    const { error: upErr } = await sb.storage.from('pet-photos').upload(path, file)
+    // Normalize to JPEG (models reject AVIF/HEIC) + downscale before upload.
+    const jpeg = await toJpeg(file)
+    const path = `${user.id}/${petId}/${crypto.randomUUID()}.jpg`
+    const { error: upErr } = await sb.storage
+      .from('pet-photos')
+      .upload(path, jpeg, { contentType: 'image/jpeg' })
     if (upErr) throw upErr
     const { data: signed } = await sb.storage.from('pet-photos').createSignedUrl(path, 600)
     return signed?.signedUrl
