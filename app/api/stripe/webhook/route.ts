@@ -4,6 +4,8 @@ import { stripe } from '@/lib/billing/stripe'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendEmail, trialStartedEmail } from '@/lib/email'
 import { sendCapiEvent } from '@/lib/analytics/capi'
+import { sendGaEvent } from '@/lib/analytics/ga'
+import { getAttribution } from '@/lib/analytics/attribution'
 import { planValue } from '@/lib/analytics/events'
 import type { Database } from '@/lib/database.types'
 
@@ -62,17 +64,27 @@ export async function POST(req: Request) {
             html: trialStartedEmail(),
           })
         }
-        // Server-side StartTrial conversion. Shares trial_event_id with the browser
-        // event fired on the ?upgraded redirect so Meta dedupes the pair.
+        // Server-side StartTrial conversion (Meta CAPI + GA4). Shares trial_event_id with the
+        // browser event fired on the ?upgraded redirect so Meta dedupes the pair. Prefer the
+        // persisted first-touch attribution (survives the magic-link hop), fall back to the
+        // checkout-time cookies in metadata.
         const md = s.metadata ?? {}
+        const attr = await getAttribution(prof?.email)
+        const value = planValue(md.interval)
         await sendCapiEvent({
           eventName: 'StartTrial',
           eventId: md.trial_event_id || `trial_${s.id}`,
           email: prof?.email,
           userId: md.user_id,
-          value: planValue(md.interval),
-          fbp: md.fbp,
-          fbc: md.fbc,
+          value,
+          fbp: attr?.fbp ?? md.fbp,
+          fbc: attr?.fbc ?? md.fbc,
+        })
+        await sendGaEvent({
+          name: 'start_trial',
+          clientId: attr?.ga_client_id,
+          userId: md.user_id,
+          params: { value, currency: 'USD', transaction_id: String(s.subscription ?? s.id) },
         })
       }
       break
@@ -96,12 +108,23 @@ export async function POST(req: Request) {
           .select('id,email')
           .eq('stripe_customer_id', String(sub.customer))
           .single()
+        const attr = await getAttribution(prof?.email)
+        const userId = (sub.metadata?.user_id as string | undefined) ?? prof?.id
+        const value = planValue(sub.metadata?.interval as string | undefined)
         await sendCapiEvent({
           eventName: 'Subscribe',
           eventId: `subscribe_${sub.id}`,
           email: prof?.email,
-          userId: (sub.metadata?.user_id as string | undefined) ?? prof?.id,
-          value: planValue(sub.metadata?.interval as string | undefined),
+          userId,
+          value,
+          fbp: attr?.fbp,
+          fbc: attr?.fbc,
+        })
+        await sendGaEvent({
+          name: 'purchase',
+          clientId: attr?.ga_client_id,
+          userId,
+          params: { value, currency: 'USD', transaction_id: String(sub.id) },
         })
       }
       break

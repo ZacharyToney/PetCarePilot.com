@@ -11,6 +11,39 @@ import { track } from '@/lib/analytics'
 const INK = '#15302B'
 const TEAL = '#1F6F5C'
 
+function readCookie(name: string): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  const m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'))
+  return m ? decodeURIComponent(m[1]) : undefined
+}
+
+// Persist ad/campaign attribution keyed by this email NOW, in the ad-click browser where the
+// pixel cookies exist — because the magic link will be opened in a different browser that has
+// none of them. Server-side conversions later match on the email. Fire-and-forget.
+function captureAttribution(email: string) {
+  try {
+    const attr: Record<string, unknown> = {
+      email,
+      fbc: readCookie('_fbc'),
+      fbp: readCookie('_fbp'),
+      ga: readCookie('_ga'),
+    }
+    const raw = readCookie('pcp_attr')
+    if (raw) {
+      try {
+        Object.assign(attr, JSON.parse(raw))
+        attr.email = email // never let the cookie override the submitted email
+      } catch {}
+    }
+    fetch('/api/attribution', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(attr),
+      keepalive: true,
+    }).catch(() => {})
+  } catch {}
+}
+
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
@@ -38,6 +71,8 @@ export default function LoginPage() {
     }
     setLoading(true)
     setError(null)
+    // Capture attribution before the magic-link browser hop loses the ad-click cookies.
+    captureAttribution(email.trim().toLowerCase())
     const { error } = await supabaseBrowser().auth.signInWithOtp({
       email,
       options: {
