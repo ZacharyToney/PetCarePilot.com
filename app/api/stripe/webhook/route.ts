@@ -120,6 +120,17 @@ export async function POST(req: Request) {
           fbp: attr?.fbp,
           fbc: attr?.fbc,
         })
+        // Also fire Purchase so Meta campaigns can optimize/report on Purchase (distinct
+        // event_id from Subscribe so they aren't deduped against each other).
+        await sendCapiEvent({
+          eventName: 'Purchase',
+          eventId: `purchase_${sub.id}`,
+          email: prof?.email,
+          userId,
+          value,
+          fbp: attr?.fbp,
+          fbc: attr?.fbc,
+        })
         await sendGaEvent({
           name: 'purchase',
           clientId: attr?.ga_client_id,
