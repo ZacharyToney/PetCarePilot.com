@@ -162,9 +162,12 @@ export function TriageChat({
 
   function addFiles(list: FileList | null) {
     if (!list) return
+    // Snapshot the files NOW — the input's onChange resets value='' right after,
+    // which would empty this live FileList before the deferred setFiles runs.
+    const incoming = Array.from(list)
     setFiles((f) => {
       const room = MAX_PHOTOS - f.length
-      const picks = Array.from(list)
+      const picks = incoming
         .slice(0, Math.max(0, room))
         .map((file) => ({ file, url: URL.createObjectURL(file) }))
       return [...f, ...picks]
