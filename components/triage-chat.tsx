@@ -158,13 +158,14 @@ export function TriageChat({
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
           <p className="font-medium">You’ve used your free check.</p>
           <p className="text-muted-foreground">
-            Upgrade to keep asking about {petName} — unlimited triage, full history, and reminders.
+            Start your <strong>7-day free trial</strong> to keep asking about {petName} — unlimited
+            triage, full history, and reminders. Cancel anytime.
           </p>
           <Link
             href="/billing"
             className="mt-2 inline-block rounded-md bg-black px-3 py-2 text-white"
           >
-            See plans
+            Start free trial
           </Link>
         </div>
       )}

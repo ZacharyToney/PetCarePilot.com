@@ -30,17 +30,19 @@ export async function POST(req: Request) {
 
   switch (event.type) {
     case 'checkout.session.completed': {
+      // Every Checkout starts a 7-day trial, so a completed session = trial started.
       const s = event.data.object as Stripe.Checkout.Session
-      if (s.customer) await setByCustomer(String(s.customer), { subscription_status: 'active', plan: 'pro' })
+      if (s.customer) await setByCustomer(String(s.customer), { subscription_status: 'trialing', plan: 'pro' })
       break
     }
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
+      // Handles trial→active conversion, payment failures, and cancellations.
       const sub = event.data.object as Stripe.Subscription
       const status = mapStatus(sub.status)
       await setByCustomer(String(sub.customer), {
         subscription_status: status,
-        ...(status === 'canceled' ? { plan: 'free' as const } : {}),
+        plan: status === 'canceled' ? 'free' : 'pro',
       })
       break
     }
