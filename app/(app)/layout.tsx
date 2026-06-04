@@ -10,18 +10,30 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect('/login')
 
   return (
-    <div className="min-h-dvh">
-      <header className="border-b">
+    <div className="min-h-dvh" style={{ background: '#FAF6EE', color: '#15302B' }}>
+      <header className="border-b" style={{ borderColor: '#E7DECE', background: '#FFFDF8' }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between p-4">
-          <Link href="/dashboard" className="font-semibold">
-            PetCarePilot
+          <Link href="/dashboard" className="flex items-center gap-2">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-full text-sm text-white"
+              style={{ background: '#1F6F5C' }}
+              aria-hidden
+            >
+              ⌖
+            </span>
+            <span className="font-display text-lg font-semibold">PetCarePilot</span>
           </Link>
-          <nav className="flex items-center gap-4 text-sm text-muted-foreground">
-            <Link href="/billing">Billing</Link>
+          <nav className="flex items-center gap-4 text-sm" style={{ color: '#5C5448' }}>
+            <Link href="/dashboard" className="hover:opacity-70">
+              Pets
+            </Link>
+            <Link href="/billing" className="hover:opacity-70">
+              Billing
+            </Link>
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl p-4">{children}</main>
+      <main className="mx-auto max-w-3xl p-4 sm:p-6">{children}</main>
     </div>
   )
 }

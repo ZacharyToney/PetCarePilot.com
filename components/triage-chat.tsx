@@ -1,12 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { TriageResult } from '@/lib/triage/schema'
 import { MedicalDisclaimer } from '@/components/medical-disclaimer'
 import { supabaseBrowser } from '@/lib/supabase/client'
 
 type Msg = { role: string; content: string }
+
+const FUN_FACTS = [
+  'A dog’s sense of smell is up to 100,000× more sensitive than ours.',
+  'Cats spend about 70% of their lives sleeping — up to 16 hours a day.',
+  'A cat’s purr vibrates at a frequency that can help heal bones and tissue.',
+  'Dogs’ nose prints are unique — like human fingerprints.',
+  'A greyhound can hit 45 mph — faster than most horses over short distances.',
+  'Rabbits can’t vomit, so a healthy gut is especially important for them.',
+  'Cats can make over 100 different vocal sounds; dogs make about 10.',
+  'A dog’s normal body temperature is 101–102.5°F — warmer than ours.',
+  'Kittens and puppies dream — those twitches in sleep are real REM cycles.',
+  'Most dogs can learn 165+ words, signs, and signals.',
+]
 
 const SEVERITY: Record<TriageResult['severity'], { label: string; cls: string }> = {
   emergency: { label: 'Emergency — go to a vet now', cls: 'bg-red-100 text-red-800 border-red-300' },
@@ -45,6 +58,14 @@ export function TriageChat({
   const [paywall, setPaywall] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
+  const [factIndex, setFactIndex] = useState(() => Math.floor(Date.now() / 1000) % FUN_FACTS.length)
+
+  // Rotate a fun fact every few seconds while the AI is thinking.
+  useEffect(() => {
+    if (!loading) return
+    const id = setInterval(() => setFactIndex((i) => (i + 1) % FUN_FACTS.length), 3500)
+    return () => clearInterval(id)
+  }, [loading])
 
   async function uploadPhoto(): Promise<string | undefined> {
     if (!file) return undefined
@@ -136,6 +157,21 @@ export function TriageChat({
               {m.content}
             </div>
           ))}
+        </div>
+      )}
+
+      {loading && (
+        <div className="rounded-2xl border border-[#E7DECE] bg-[#FFFDF8] p-5 text-center">
+          <div className="pcp-float mx-auto mb-2 text-3xl">🐾</div>
+          <p className="font-display text-lg text-[#15302B]">Checking on {petName}…</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-[#5C5448]">
+            <span className="font-medium text-[#1F6F5C]">Did you know?</span> {FUN_FACTS[factIndex]}
+          </p>
+          <div className="mt-3 flex justify-center gap-1 text-[#1F6F5C]">
+            <span className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:-0.3s]" />
+            <span className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:-0.15s]" />
+            <span className="h-2 w-2 animate-bounce rounded-full bg-current" />
+          </div>
         </div>
       )}
 
