@@ -44,7 +44,7 @@ export async function runChatTurn(args: {
   if (imageUrls.length && !photoObs) {
     return {
       kind: 'chat',
-      reply: `I can see you sent a photo of ${petName}, but I'm having trouble getting a clear read on it right now. Could you try sending it again, ideally a clear, well lit shot?`,
+      reply: `Aw, I can see you sent a photo of ${petName}! It's coming through a little fuzzy on my end though. Mind sending it again, ideally a clear, well lit shot? I'd love to take a proper look at how they're doing.`,
     }
   }
 
@@ -65,7 +65,9 @@ Base your decision on the CURRENT message and photo, not on past records. Do NOT
 For chat replies:
 - Talk like a real person texting a friend. Warm and brief. Mention ${petName} by name when it fits.
 - If a photo was attached and ${petName} looks healthy, say so warmly (mention what looks good) and invite them to point out anything specific they're worried about.
-- If the photo observations say the image is not a pet or not ${petName} (a person, a cartoon, an object, a screenshot), gently say it doesn't look like ${petName} and invite them to send a clear photo of ${petName}.
+- If the photo observations say the image is not a pet or not ${petName} (a person, a cartoon, an object, a food item, a screenshot): first acknowledge that you got the photo and lightly, playfully mention what it actually shows (a quick fun quip is good when it fits, like "that schnitzel looks tasty!"), then say you don't spot ${petName} in this one, and warmly invite them to send a clear photo of ${petName} so you can take a look. Keep it short and friendly, never clinical about the non-pet thing.
+- Never say or imply that you can't see, didn't get, or aren't seeing a photo the owner attached. You DID receive it, so always acknowledge it.
+- Always steer the conversation back to ${petName} and their health.
 - If they ask how you are, answer warmly and turn it back to ${petName}.
 - Never use em dashes or en dashes. No markdown. Never say "As an AI" or anything like it.
 - You still never diagnose or recommend specific medications or doses. For those, point them to their vet.`

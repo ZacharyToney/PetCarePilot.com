@@ -175,7 +175,7 @@ export function PetForm({ petId, initial }: { petId?: string; initial?: Partial<
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block text-sm">
             <span style={{ color: '#5C5448' }}>Birthdate</span>
-            <input type="date" className={inputCls} value={form.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
+            <input type="date" className={`${inputCls} min-w-0 appearance-none`} value={form.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
           </label>
           <div className="block text-sm">
             <div className="flex items-center justify-between">
