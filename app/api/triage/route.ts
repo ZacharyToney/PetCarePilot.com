@@ -54,7 +54,13 @@ export async function POST(req: Request) {
     .from('triage_messages')
     .insert({ pet_id: petId, role: 'user', content: message, image_url: imageUrl ?? null })
 
-  const result = await runTriage(petId, message, imageUrl)
+  let result
+  try {
+    result = await runTriage(petId, message, imageUrl)
+  } catch (err) {
+    console.error('[api/triage] runTriage failed:', err)
+    return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 })
+  }
 
   await supabase
     .from('triage_messages')
