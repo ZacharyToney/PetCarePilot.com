@@ -1,6 +1,6 @@
 # --- secrets (NEVER commit) ---
 .env
-.env.*
+.env*
 !.env.example
 
 # --- dependencies ---
@@ -39,3 +39,7 @@ yarn-error.log*
 # Python
 __pycache__/
 *.pyc
+
+# --- private notes (kept out of the public repo) ---
+docs/ad-launch-playbook.md
+docs/marketing/

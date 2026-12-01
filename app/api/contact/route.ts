@@ -3,7 +3,11 @@ import { getSupabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendEmail, contactNotificationEmail } from '@/lib/email'
 
-const CONTACT_TO = ['zach@clearseries.com', 'zach@ztat.me']
+// Comma-separated list of inboxes that receive contact-form messages.
+const CONTACT_TO = (process.env.CONTACT_TO ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 async function verifyTurnstile(token: string | undefined, ip: string | null): Promise<boolean> {
@@ -82,6 +86,11 @@ export async function POST(req: Request) {
   if (insertError) {
     console.error('[contact] insert failed:', insertError)
     return NextResponse.json({ error: 'server_error' }, { status: 500 })
+  }
+
+  if (CONTACT_TO.length === 0) {
+    console.warn('[contact] CONTACT_TO is not set; message stored but not emailed')
+    return NextResponse.json({ ok: true })
   }
 
   await sendEmail({
