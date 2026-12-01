@@ -6,7 +6,8 @@ import type { Json } from '@/lib/database.types'
 // Daily sweep: for meds due within 24h, drop a reminder event onto the pet's timeline.
 // Guarded by CRON_SECRET (Vercel Cron sends it as a Bearer token).
 export async function GET(req: Request) {
-  if (req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET
+  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 

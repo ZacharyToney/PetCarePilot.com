@@ -3,10 +3,12 @@
 import { createClient } from '@supabase/supabase-js'
 import { generateText } from 'ai'
 
-// The actual iPhone photo that failed ("not seeing a photo") on 2026-06-04 19:01.
-const PATH =
-  process.env.DEBUG_PATH ??
-  'd766f3a5-333d-4993-a11b-c0002b65d169/029ce50b-d63a-48f6-80c2-f8a4e0e6cdaa/42dae760-c096-49ba-9753-37ba8ef9d8cc.jpg'
+// Storage path of a real uploaded photo in the pet-photos bucket, e.g. <user_id>/<pet_id>/<file>.jpg
+const PATH = process.env.DEBUG_PATH
+if (!PATH) {
+  console.error('Set DEBUG_PATH to a pet-photos object path')
+  process.exit(1)
+}
 
 const sb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
